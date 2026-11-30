@@ -19,7 +19,8 @@ $rawUrl     = trim($_POST['product_url'] ?? '');
 if (!empty($itemName)) {
 
     // Process product URL (apply affiliate tag if it's a valid Amazon URL)
-    $productUrl = !empty($rawUrl) ? applyAmazonAffiliateTag($rawUrl, 'yourtag-20') : null;
+    //OLD//$productUrl = !empty($rawUrl) ? applyAmazonAffiliateTag($rawUrl, 'yourtag-20') : null;
+    $productUrl = !empty($rawUrl) ? applyAffiliate($rawUrl) : null;
 
     // Insert into database (using the correct table name: wishlist_items)
     $stmt = $pdo->prepare("INSERT INTO wishlist_items (user_id, item_name, product_url) VALUES (?, ?, ?)");

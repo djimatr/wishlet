@@ -431,7 +431,7 @@ switch ($path) {
     
     case '/add-item':
         requireAuth();
-        require 'app/add_item.php';
+        require 'app/add-item.php';
         break;
 
     case '/login':

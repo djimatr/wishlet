@@ -8,19 +8,47 @@ $baseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : '
 $quickSaveUrl = $baseUrl . $scriptDir . '/quick-save';
 //EDIT BOOKMARKLET FIX
 // Bookmarklet: built server-side so quoting stays safe inside the href.
-// Captures canonical URL (Amazon links rewritten to clean /dp/ASIN form),
-// product title, price, and main image; opens the confirm popup.
+// v2: captures canonical URL (Amazon links rewritten to clean /dp/ASIN form),
+// product title, PRICE (JSON-LD structured data → meta tags → site selectors
+// → generic heuristic, normalized to 450.00 style), and main image;
+// opens the confirm popup.
 $bookmarkletJs = '(function(){var d=document;'
-    . 'function pick(s){for(var i=0;i<s.length;i++){var e=d.querySelector(s[i]);if(e){var v=(e.getAttribute("content")||e.textContent||"").trim();if(v)return v;}}return "";}'
+    // Normalize "CDN$ 450.00", "1,299.00", "US $24.99" to 450.00 / 1299.00 / 24.99
+    . 'function num(s){var m=String(s==null?"":s).replace(/\s/g,"").match(/\d[\d.,]*/);if(!m)return "";var n=m[0];'
+    . 'if(n.indexOf(",")>-1&&n.indexOf(".")>-1){n=(n.lastIndexOf(".")>n.lastIndexOf(","))?n.replace(/,/g,""):n.replace(/\./g,"").replace(",",".");}'
+    . 'else{n=n.replace(/,/g,"");}var f=parseFloat(n);return isNaN(f)?"":f.toFixed(2);}'
+    . 'function txt(e){return e?((e.getAttribute("content"))||e.textContent||"").trim():"";}'
+    . 'function pickOne(s){return txt(d.querySelector(s));}'
     . 'function meta(p){var m=d.querySelectorAll("meta");for(var i=0;i<m.length;i++){var k=m[i].getAttribute("property")||m[i].getAttribute("name");if(k===p){return (m[i].getAttribute("content")||"").trim();}}return "";}'
-    . 'var c=d.querySelector("link[rel=canonical]");var u=(c&&c.href)?c.href:location.href;'
+    // 1) JSON-LD structured data: collect every price/lowPrice/highPrice found
+    . 'var ld=[];'
+    . 'function walk(v){if(Array.isArray(v)){for(var i=0;i<v.length;i++){walk(v[i]);}return;}'
+    . 'if(v&&typeof v==="object"){for(var k in v){if(!Object.prototype.hasOwnProperty.call(v,k)){continue;}'
+    . 'if((k==="price"||k==="lowPrice"||k==="highPrice")&&v[k]!=null&&v[k]!==""){ld.push(v[k]);}else{walk(v[k]);}}}}'
+    . 'var scripts=d.querySelectorAll("script");for(var i=0;i<scripts.length;i++){if((scripts[i].getAttribute("type")||"")==="application/ld+json"){try{walk(JSON.parse(scripts[i].textContent));}catch(e){}}}'
+    // Canonical URL + Amazon /dp/ rewrite (unchanged)
+    . 'var c=d.querySelector("link[rel=canonical]");'
+    . 'var u=(c&&c.href)?c.href:location.href.split(/[?#]/)[0];'
     . 'var a=u.match(/\/dp\/([A-Z0-9]{10})/i);'
-    . 'if(a&&/amazon\./i.test(d.location.hostname)){u=d.location.origin+"/dp/"+a[1];}'
-    . 'var n=pick(["#productTitle"])||meta("og:title")||d.title;'
-    . 'var p=pick([".a-price .a-offscreen"])||meta("og:price:amount")||"";'
-    . 'var g=d.querySelector("#landingImage")||d.querySelector("img[data-old-hires]");'
-    . 'var src=g?((g.getAttribute("data-old-hires"))||g.src||""):meta("og:image");'
-    . 'var t="__QS__?url="+encodeURIComponent(u)+"&title="+encodeURIComponent(n)+"&price="+encodeURIComponent(p)+"&image="+encodeURIComponent(src);'
+    . 'if(a&&/amazon\./i.test(location.hostname)){u=location.origin+"/dp/"+a[1];}'
+    // 2) Price: JSON-LD → meta tags → site-specific selectors → generic heuristic
+    . 'var p="";var i;'
+    . 'for(i=0;i<ld.length&&!p;i++){p=num(ld[i]);}'
+    . 'var pm=["product:price:amount","og:price:amount","twitter:data1"];'
+    . 'for(i=0;i<pm.length&&!p;i++){p=num(meta(pm[i]));}'
+    . 'var ps=["#corePrice_feature_div .a-offscreen","span.priceToPay .a-offscreen",".a-price .a-offscreen",'
+    . '"#priceblock_ourprice","#priceblock_dealprice",".x-price-primary","[itemprop=price]"];'
+    . 'for(i=0;i<ps.length&&!p;i++){p=num(txt(d.querySelector(ps[i])));}'
+    . 'if(!p){var all=d.querySelectorAll("[class*=price i],[id*=price i]");for(i=0;i<all.length&&!p;i++){p=num(txt(all[i]));}}'
+    // 3) Image: og:image first, then Amazon hero image
+    . 'var src=meta("og:image");'
+    . 'if(!src){var g=d.querySelector("#landingImage")||d.querySelector("img[data-old-hires]")||d.querySelector("#imgTagWrapperId img");'
+    . 'src=g?((g.getAttribute("data-old-hires"))||g.src||""):"";}'
+    // 4) Title: product title / og:title, strip trailing store names
+    . 'var n=pickOne("#productTitle")||meta("og:title")||d.title||"";'
+    . 'n=n.replace(/\s*[-:|\u2013\u2014]\s*(Amazon\.?[a-z.]*|eBay|Walmart|Etsy)\s*$/i,"").trim();'
+    // 5) Open the confirm popup (URLSearchParams encodes every value safely)
+    . 'var t="__QS__?" + new URLSearchParams({url:u,title:n,price:p,image:src}).toString();'
     . 'var w=window.open(t,"wishlet_save","width=420,height=560");'
     . 'if(!w){d.location.href=t;}})();';
 

@@ -54,7 +54,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($productUrl === '' || $itemName === '') {
         $error = 'A product URL and an item name are both required.';
     } else {
-        $productUrl = applyAffiliateTag($productUrl);
+        $productUrl = applyAffiliate($productUrl);
 
         $stmt = $pdo->prepare(
             'INSERT INTO wishlist_items (user_id, item_name, product_url, image_url, price)
@@ -135,6 +135,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             <form method="post" class="space-y-3 text-left">
                 <input type="hidden" name="qs_csrf" value="<?= htmlspecialchars($_SESSION['qs_csrf'], ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="image_url" value="<?= htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="product_url" value="<?= htmlspecialchars($productUrl, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Item Name</label>
@@ -144,13 +145,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                            class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Product URL</label>
-                    <input type="url" name="product_url" required
-                           value="<?= htmlspecialchars($productUrl, ENT_QUOTES, 'UTF-8') ?>"
-                           placeholder="https://www.amazon.com/dp/..."
-                           class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
-                </div>
+                
 
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Price (optional)</label>
