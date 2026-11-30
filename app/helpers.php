@@ -9,9 +9,17 @@ if (!function_exists('routes')) {
     {
         static $routes = null;
         if ($routes === null) {
-            $routes = require __DIR__ . '/routes.php';
+            $routes = require __DIR__ . '/routes/registry.php';
         }
         return $routes;
+    }
+}
+
+if (!function_exists('view')) {
+    /** Absolute path to a view file: view('partials/nav.php'). */
+    function view(string $file): string
+    {
+        return dirname(__DIR__) . '/views/' . $file;
     }
 }
 

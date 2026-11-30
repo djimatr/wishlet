@@ -1,0 +1,47 @@
+<?php
+// app/routes/wishlet_view.php — GET /wishlist/{id}
+
+$wishletId = (int) $routeParams['id'];
+$userId    = (int) $_SESSION['user_id'];
+$base      = appBasePath();
+
+// Fetch the group — ownership is enforced by the WHERE clause
+$stmtWishlet = $pdo->prepare(
+    'SELECT w.id, w.name, w.event_type, w.event_date, w.created_at,
+            et.label AS event_type_label
+     FROM wishlets w
+     LEFT JOIN event_types et ON et.slug = w.event_type
+     WHERE w.id = ? AND w.user_id = ?
+     LIMIT 1'
+);
+$stmtWishlet->execute([$wishletId, $userId]);
+$wishlet = $stmtWishlet->fetch(PDO::FETCH_ASSOC);
+
+if (!$wishlet) {
+    http_response_code(404);
+    require view('404.php');
+    return;
+}
+
+// All items in this group, newest first
+$stmtItems = $pdo->prepare(
+    'SELECT id, item_name, product_url, image_url, price, created_at
+     FROM wishlist_items
+     WHERE user_id = ? AND wishlet_id = ?
+     ORDER BY id DESC'
+);
+$stmtItems->execute([$userId, $wishletId]);
+$items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+// All the caller's groups — needed by the assign dropdown in the edit form
+$wishletsStmt = $pdo->prepare('SELECT id, name FROM wishlets WHERE user_id = ? ORDER BY name ASC');
+$wishletsStmt->execute([$userId]);
+$wishlets = $wishletsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Nav badge
+$stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ?');
+$stmtCount->execute([$userId]);
+$wishlistCount = (int) $stmtCount->fetchColumn();
+$userName      = $_SESSION['first_name'] ?? 'Friend';
+
+require view('wishlet_view.php');

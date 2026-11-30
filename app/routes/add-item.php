@@ -1,6 +1,6 @@
 <?php
 // app/add-item.php
-require_once __DIR__ . '/helpers.php';
+//require_once __DIR__ . '/helpers.php';
 // Ensure it's an HTMX request and a POST method
 if (!isset($_SERVER['HTTP_HX_REQUEST']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(400);
