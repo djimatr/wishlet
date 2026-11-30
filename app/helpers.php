@@ -3,6 +3,38 @@
 // Shared helpers. The function_exists guard is safe HERE because this file
 // contains nothing else — the definitions always execute before any caller.
 
+if (!function_exists('routes')) {
+    /** The route registry (loaded once). */
+    function routes(): array
+    {
+        static $routes = null;
+        if ($routes === null) {
+            $routes = require __DIR__ . '/routes.php';
+        }
+        return $routes;
+    }
+}
+
+if (!function_exists('url')) {
+    /**
+     * Build an app URL from a route name.
+     * url('wishlet.view', ['id' => 5])  →  '/wishlet/wishlist/5'
+     * Query strings stay manual:        url('items.partial') . '?wishlet_id=3'
+     */
+    function url(string $name, array $params = []): string
+    {
+        $route = routes()[$name] ?? null;
+        if ($route === null) {
+            throw new InvalidArgumentException("Unknown route '{$name}'.");
+        }
+        $path = $route[1];
+        foreach ($params as $key => $value) {
+            $path = str_replace('{' . $key . '}', rawurlencode((string) $value), $path);
+        }
+        return appBasePath() . $path;
+    }
+}
+
 if (!function_exists('affiliate_host_matches')) {
     /**
      * True when $host is $domain itself or a subdomain of it.
