@@ -13,6 +13,7 @@ return [
     'saved-items'    => ['GET',      '/wishlist',                   'app/routes/saved_items.php',   'user'],
     'wishlet.view'   => ['GET',      '/wishlist/{id}',              'app/routes/wishlet_view.php',  'user'],
     'wishlet.store'  => ['POST',     '/wishlets',                   'app/routes/wishlet_store.php', 'user'],
+    'wishlet.delete' => ['POST',     '/wishlets/{id}',              'app/routes/wishlet_delete.php','user'],
     'items.partial'  => ['GET',      '/wishlist-items-partial',     'app/routes/items_partial.php', 'user'],
     'item.delete'    => ['POST',     '/wishlist-items/{id}',        'app/routes/item_delete.php',   'user'],
     'item.update'    => ['POST',     '/wishlist-items/{id}/update', 'app/routes/item_update.php',   'user'],

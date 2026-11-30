@@ -32,7 +32,7 @@ $wishlistCount = count($wishlistItems);
 $stmtWishlets = $pdo->prepare(
     'SELECT id, name, event_type, event_date
      FROM wishlets
-     WHERE user_id = ?
+     WHERE user_id = ? AND deleted_at IS NULL
      ORDER BY id DESC'
 );
 $stmtWishlets->execute([$userId]);

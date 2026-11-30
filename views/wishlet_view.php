@@ -40,10 +40,21 @@ $dateLabel   = !empty($wishlet['event_date'])
                 <?= $eventLabel ?><?php if ($dateLabel): ?> · <?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?><?php endif; ?>
             </p>
         </div>
-        <a href="<?= htmlspecialchars(url('dashboard'), ENT_QUOTES, 'UTF-8') ?>"
-           class="shrink-0 bg-white hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl border border-slate-200 shadow-sm text-sm transition">
-            &larr; Back to Dashboard
-        </a>
+        <!-- CHANGED: was a single <a> — now a flex group with a delete-group button -->
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="group-delete-open"
+                    class="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition"
+                    title="Delete this group" aria-label="Delete this group">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+            </button>
+            <a href="<?= htmlspecialchars(url('dashboard'), ENT_QUOTES, 'UTF-8') ?>"
+               class="bg-white hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl border border-slate-200 shadow-sm text-sm transition">
+                &larr; Back to Dashboard
+            </a>
+        </div>
     </div>
 
     <!-- Item rows -->
@@ -200,7 +211,7 @@ $dateLabel   = !empty($wishlet['event_date'])
                     Cancel
                 </button>
                 <form id="delete-form" method="POST" action="">
-                    <!-- NEW: tells the handler which group page to return to -->
+                    <!-- Tells the handler which group page to return to -->
                     <input type="hidden" name="return_to" value="<?= $wishletId ?>">
                     <button type="submit"
                             class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
@@ -208,6 +219,69 @@ $dateLabel   = !empty($wishlet['event_date'])
                     </button>
                 </form>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- NEW: Delete GROUP confirmation modal -->
+<div id="group-delete-modal" class="hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="group-delete-title">
+    <div class="absolute inset-0 bg-slate-900/50" data-gmodal-close></div>
+
+    <div class="relative flex min-h-full items-center justify-center p-4">
+        <div class="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200">
+            <!-- Header -->
+            <div class="flex items-start justify-between p-4 border-b border-slate-200 rounded-t">
+                <h3 id="group-delete-title" class="text-lg font-semibold text-slate-900">Delete group</h3>
+                <button type="button" data-gmodal-close aria-label="Close"
+                        class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-1.5 transition">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form method="POST" action="<?= htmlspecialchars(url('wishlet.delete', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
+                <!-- Body -->
+                <div class="p-5 space-y-3">
+                    <?php if (empty($items)): ?>
+                        <p class="text-sm text-slate-700">
+                            Delete <span class="font-semibold text-slate-900"><?= $wishletName ?></span>?
+                            This group is empty.
+                        </p>
+                        <p class="text-xs text-slate-500">The group is removed from all lists and can be restored from the database.</p>
+                    <?php else: ?>
+                        <p class="text-sm text-slate-700">
+                            <span class="font-semibold text-slate-900"><?= $wishletName ?></span> still has
+                            <span class="font-semibold"><?= count($items) ?></span> item<?= count($items) === 1 ? '' : 's' ?>.
+                            Choose where they should go:
+                        </p>
+                        <div>
+                            <label for="move-to-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Move items to</label>
+                            <select id="move-to-select" name="move_to"
+                                    class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                <option value="">Unassigned (no group)</option>
+                                <?php foreach ($wishlets as $g): ?>
+                                    <?php if ((int) $g['id'] === $wishletId) { continue; } ?>
+                                    <option value="<?= (int) $g['id'] ?>"><?= htmlspecialchars((string) $g['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <p class="text-xs text-slate-500">The group is deleted afterwards and can be restored from the database.</p>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Footer -->
+                <div class="flex items-center justify-end gap-2 p-4 border-t border-slate-200 rounded-b">
+                    <button type="button" data-gmodal-close id="group-delete-cancel"
+                            class="px-4 py-2 text-sm font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+                        Yes, delete group
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -241,8 +315,36 @@ $dateLabel   = !empty($wishlet['event_date'])
     modal.querySelectorAll('[data-modal-close]').forEach(function (el) {
         el.addEventListener('click', closeModal);
     });
+
+    // NEW: group-delete modal wiring
+    var gModal  = document.getElementById('group-delete-modal');
+    var gOpen   = document.getElementById('group-delete-open');
+    var gCancel = document.getElementById('group-delete-cancel');
+
+    function openGroupModal() {
+        gModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        gCancel.focus();
+    }
+
+    function closeGroupModal() {
+        gModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        if (gOpen) { gOpen.focus(); }
+    }
+
+    if (gOpen) {
+        gOpen.addEventListener('click', openGroupModal);
+        gModal.querySelectorAll('[data-gmodal-close]').forEach(function (el) {
+            el.addEventListener('click', closeGroupModal);
+        });
+    }
+
+    // CHANGED: Escape closes whichever modal is open
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !modal.classList.contains('hidden')) { closeModal(); }
+        if (e.key !== 'Escape') { return; }
+        if (!modal.classList.contains('hidden')) { closeModal(); }
+        if (!gModal.classList.contains('hidden')) { closeGroupModal(); }
     });
 })();
 </script>

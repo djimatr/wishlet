@@ -17,7 +17,7 @@ $wishlistItems = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
 $wishletsStmt = $pdo->prepare(
     'SELECT id, name, event_type, event_date
      FROM wishlets
-     WHERE user_id = ?
+     WHERE user_id = ? AND deleted_at IS NULL
      ORDER BY name ASC'
 );
 $wishletsStmt->execute([$userId]);

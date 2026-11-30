@@ -19,17 +19,22 @@ if ($rawWishletId === '' || strtolower($rawWishletId) === 'unassigned') {
     $wishlistItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 } elseif (ctype_digit($rawWishletId) && (int) $rawWishletId > 0) {
     $candidateId = (int) $rawWishletId;
-    $checkStmt = $pdo->prepare('SELECT id FROM wishlets WHERE id = ? AND user_id = ? LIMIT 1');
+    // 1. Ownership check for the clicked group card
+    $checkStmt = $pdo->prepare(
+        'SELECT id FROM wishlets WHERE id = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1'
+    );
     $checkStmt->execute([$candidateId, $userId]);
     $ownedId = $checkStmt->fetchColumn();
     if ($ownedId !== false) {
         $selectedWishletId = (int) $ownedId;
+        // 2. The JOIN branch — MUST qualify both deleted_at columns
         $stmt = $pdo->prepare(
             'SELECT wi.id, wi.item_name, wi.product_url
-             FROM wishlist_items wi
-             INNER JOIN wishlets w ON w.id = wi.wishlet_id
-             WHERE wi.user_id = ? AND w.user_id = ? AND wi.wishlet_id = ? AND deleted_at IS NULL
-             ORDER BY wi.id DESC'
+            FROM wishlist_items wi
+            INNER JOIN wishlets w ON w.id = wi.wishlet_id
+            WHERE wi.user_id = ? AND w.user_id = ? AND wi.wishlet_id = ?
+            AND wi.deleted_at IS NULL AND w.deleted_at IS NULL
+            ORDER BY wi.id DESC'
         );
         $stmt->execute([$userId, $userId, $selectedWishletId]);
         $wishlistItems = $stmt->fetchAll(PDO::FETCH_ASSOC);

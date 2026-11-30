@@ -41,7 +41,7 @@ $wishletsStmt = $pdo->prepare(
         et.label AS event_type_label
      FROM wishlets w
      LEFT JOIN event_types et ON et.id = w.event_type_id
-     WHERE w.user_id = ?
+     WHERE w.user_id = ? AND w.deleted_at IS NULL
      ORDER BY w.name ASC, w.id DESC'
 );
 $wishletsStmt->execute([$userId]);

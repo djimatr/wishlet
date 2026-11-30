@@ -8,7 +8,10 @@ $rawTargetWishletId = trim((string) ($_POST['wishlet_id'] ?? ''));
 if ($rawTargetWishletId !== '' && ctype_digit($rawTargetWishletId) && (int) $rawTargetWishletId > 0) {
     $targetWishletId = (int) $rawTargetWishletId;
 
-    $wishletCheck = $pdo->prepare('SELECT id FROM wishlets WHERE id = ? AND user_id = ? LIMIT 1');
+   // 1. Ownership check — block assigning into a deleted group
+    $wishletCheck = $pdo->prepare(
+        'SELECT id FROM wishlets WHERE id = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1'
+    );
     $wishletCheck->execute([$targetWishletId, $userId]);
 
     if ($wishletCheck->fetchColumn() !== false) {
@@ -40,7 +43,10 @@ $itemsStmt->execute([$userId]);
 $wishlistItems = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
 $wishlistCount = count($wishlistItems);
 
-$wishletsStmt = $pdo->prepare('SELECT id, name FROM wishlets WHERE user_id = ? ORDER BY name ASC');
+// 2. Wishlets re-fetch for the dashboard partial
+$wishletsStmt = $pdo->prepare(
+    'SELECT id, name FROM wishlets WHERE user_id = ? AND deleted_at IS NULL ORDER BY name ASC'
+);
 $wishletsStmt->execute([$userId]);
 $userWishlets = $wishletsStmt->fetchAll(PDO::FETCH_ASSOC);
 
