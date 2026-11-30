@@ -12,7 +12,7 @@ if ($rawWishletId === '' || strtolower($rawWishletId) === 'unassigned') {
     $stmt = $pdo->prepare(
         'SELECT id, item_name, product_url
          FROM wishlist_items
-         WHERE user_id = ? AND wishlet_id IS NULL
+         WHERE user_id = ? AND wishlet_id IS NULL AND deleted_at IS NULL
          ORDER BY id DESC'
     );
     $stmt->execute([$userId]);
@@ -28,7 +28,7 @@ if ($rawWishletId === '' || strtolower($rawWishletId) === 'unassigned') {
             'SELECT wi.id, wi.item_name, wi.product_url
              FROM wishlist_items wi
              INNER JOIN wishlets w ON w.id = wi.wishlet_id
-             WHERE wi.user_id = ? AND w.user_id = ? AND wi.wishlet_id = ?
+             WHERE wi.user_id = ? AND w.user_id = ? AND wi.wishlet_id = ? AND deleted_at IS NULL
              ORDER BY wi.id DESC'
         );
         $stmt->execute([$userId, $userId, $selectedWishletId]);

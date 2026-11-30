@@ -15,7 +15,7 @@ if ($name === '') {
 }
 
 // Item must exist and belong to the caller
-$check = $pdo->prepare('SELECT wishlet_id FROM wishlist_items WHERE id = ? AND user_id = ? LIMIT 1');
+$check = $pdo->prepare('SELECT wishlet_id FROM wishlist_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL LIMIT 1');
 $check->execute([$itemId, $userId]);
 if ($check->fetchColumn() === false) {
     http_response_code(404);

@@ -29,7 +29,7 @@ if (!empty($itemName)) {
     $itemId = $pdo->lastInsertId();
 
     // Fetch the updated total wishlist count for the OOB badge update
-    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM wishlist_items WHERE user_id = ?");
+    $stmtCount = $pdo->prepare("SELECT COUNT(*) FROM wishlist_items WHERE user_id = ? AND deleted_at IS NULL");
     $stmtCount->execute([$userId]);
     $wishlistCount = $stmtCount->fetchColumn();
 

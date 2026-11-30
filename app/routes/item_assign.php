@@ -33,7 +33,7 @@ $selectedWishletId  = null;
 $itemsStmt = $pdo->prepare(
     'SELECT id, item_name, product_url
      FROM wishlist_items
-     WHERE user_id = ? AND (wishlet_id IS NULL OR wishlet_id = 0)
+     WHERE user_id = ? AND (wishlet_id IS NULL OR wishlet_id = 0) AND deleted_at IS NULL
      ORDER BY id DESC'
 );
 $itemsStmt->execute([$userId]);

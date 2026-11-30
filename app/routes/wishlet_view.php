@@ -27,7 +27,7 @@ if (!$wishlet) {
 $stmtItems = $pdo->prepare(
     'SELECT id, item_name, product_url, image_url, price, created_at
      FROM wishlist_items
-     WHERE user_id = ? AND wishlet_id = ?
+     WHERE user_id = ? AND wishlet_id = ? AND deleted_at IS NULL
      ORDER BY id DESC'
 );
 $stmtItems->execute([$userId, $wishletId]);
@@ -39,7 +39,7 @@ $wishletsStmt->execute([$userId]);
 $wishlets = $wishletsStmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Nav badge
-$stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ?');
+$stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ? AND deleted_at IS NULL');
 $stmtCount->execute([$userId]);
 $wishlistCount = (int) $stmtCount->fetchColumn();
 $userName      = $_SESSION['first_name'] ?? 'Friend';

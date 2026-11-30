@@ -1,8 +1,9 @@
 <?php
 // views/wishlet_view.php
-// Provided by index.php: $wishlet, $items, $wishlets, $base, $userName, $wishlistCount
+// Provided by app/routes/wishlet_view.php:
+//   $wishlet, $items, $wishlets, $base, $userName, $wishlistCount
 
-$base        = $base ?? (function_exists('appBasePath') ? appBasePath() : '');
+$base        = $base ?? appBasePath();
 $wishletId   = (int) $wishlet['id'];
 $wishletName = htmlspecialchars((string) $wishlet['name'], ENT_QUOTES, 'UTF-8');
 $eventLabel  = $wishlet['event_type_label']
@@ -39,7 +40,7 @@ $dateLabel   = !empty($wishlet['event_date'])
                 <?= $eventLabel ?><?php if ($dateLabel): ?> · <?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?><?php endif; ?>
             </p>
         </div>
-        <a href="<?= htmlspecialchars($base . '/', ENT_QUOTES, 'UTF-8') ?>"
+        <a href="<?= htmlspecialchars(url('dashboard'), ENT_QUOTES, 'UTF-8') ?>"
            class="shrink-0 bg-white hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl border border-slate-200 shadow-sm text-sm transition">
             &larr; Back to Dashboard
         </a>
@@ -62,7 +63,8 @@ $dateLabel   = !empty($wishlet['event_date'])
                 $priceHtml = $price !== ''
                     ? ($price[0] === '$' ? htmlspecialchars($price, ENT_QUOTES, 'UTF-8') : '$' . htmlspecialchars($price, ENT_QUOTES, 'UTF-8'))
                     : '';
-                $updateUrl = htmlspecialchars($base . '/wishlist-items/' . $itemId . '/update', ENT_QUOTES, 'UTF-8');
+                $updateUrl = htmlspecialchars(url('item.update', ['id' => $itemId]), ENT_QUOTES, 'UTF-8');
+                $deleteUrl = htmlspecialchars(url('item.delete', ['id' => $itemId]), ENT_QUOTES, 'UTF-8');
             ?>
                 <div class="p-4 hover:bg-slate-50 transition">
                     <div class="flex items-center gap-4">
@@ -103,6 +105,19 @@ $dateLabel   = !empty($wishlet['event_date'])
                                 onclick="document.getElementById('edit-form-<?= $itemId ?>').classList.toggle('hidden');"
                                 class="shrink-0 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">
                             Edit
+                        </button>
+
+                        <!-- Delete (opens the shared modal) -->
+                        <button type="button"
+                                data-delete-open
+                                data-item-name="<?= $itemName ?>"
+                                data-delete-url="<?= $deleteUrl ?>"
+                                title="Remove item" aria-label="Remove <?= $itemName ?>"
+                                class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
                         </button>
                     </div>
 
@@ -150,5 +165,86 @@ $dateLabel   = !empty($wishlet['event_date'])
         <?php endif; ?>
     </div>
 </main>
+
+<!-- Delete confirmation modal (single shared instance, Flowbite-style markup) -->
+<div id="delete-modal" class="hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <!-- Backdrop (click to close) -->
+    <div class="absolute inset-0 bg-slate-900/50" data-modal-close></div>
+
+    <div class="relative flex min-h-full items-center justify-center p-4">
+        <div class="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200">
+            <!-- Header -->
+            <div class="flex items-start justify-between p-4 border-b border-slate-200 rounded-t">
+                <h3 id="delete-modal-title" class="text-lg font-semibold text-slate-900">Remove item</h3>
+                <button type="button" data-modal-close
+                        class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-1.5 transition"
+                        aria-label="Close">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5">
+                <p class="text-sm text-slate-700">
+                    Remove <span id="delete-item-name" class="font-semibold text-slate-900"></span> from your wishlet?
+                </p>
+                <p class="text-xs text-slate-500 mt-2">The item is removed from all lists. It can be restored from the database.</p>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex items-center justify-end gap-2 p-4 border-t border-slate-200 rounded-b">
+                <button type="button" data-modal-close id="delete-cancel"
+                        class="px-4 py-2 text-sm font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition">
+                    Cancel
+                </button>
+                <form id="delete-form" method="POST" action="">
+                    <!-- NEW: tells the handler which group page to return to -->
+                    <input type="hidden" name="return_to" value="<?= $wishletId ?>">
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+                        Yes, remove item
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var modal    = document.getElementById('delete-modal');
+    var form     = document.getElementById('delete-form');
+    var nameSlot = document.getElementById('delete-item-name');
+    var cancel   = document.getElementById('delete-cancel');
+    var lastFocus = null;
+
+    function openModal(btn) {
+        nameSlot.textContent = btn.dataset.itemName || 'this item';
+        form.action = btn.dataset.deleteUrl;
+        lastFocus = btn;
+        modal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        cancel.focus();
+    }
+
+    function closeModal() {
+        modal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        if (lastFocus) { lastFocus.focus(); }
+    }
+
+    document.querySelectorAll('[data-delete-open]').forEach(function (btn) {
+        btn.addEventListener('click', function () { openModal(btn); });
+    });
+    modal.querySelectorAll('[data-modal-close]').forEach(function (el) {
+        el.addEventListener('click', closeModal);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) { closeModal(); }
+    });
+})();
+</script>
 </body>
 </html>

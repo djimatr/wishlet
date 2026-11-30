@@ -21,7 +21,7 @@ $showUnassignedCard = true;
 $stmtItems = $pdo->prepare(
     'SELECT id, user_id, wishlet_id, item_name, product_url
      FROM wishlist_items
-     WHERE user_id = ? AND wishlet_id IS NULL
+     WHERE user_id = ? AND wishlet_id IS NULL AND deleted_at IS NULL
      ORDER BY id DESC'
 );
 $stmtItems->execute([$userId]);
