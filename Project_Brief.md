@@ -1,3 +1,78 @@
+I am building a gift registry site like Elfster. mine is called wishlet.com
+
+Currently some code is already in place including the authentication, some tables and some code. I am using php as the backend code with htmx for partial renders.
+
+The structure of the site is as follows: 
+|-- app
+|   |-- add-item.php
+|   |-- affiliate_config.php
+|   |-- helpers.php
+|   |-- middleware.php
+|   |-- quick_save copy.php
+|   |-- quick_save.php
+|-- images
+|   |-- feature-1.png
+|   |-- feature-2.png
+|   |-- hero.png
+|   |-- logo.svg
+|-- views
+|   |-- partials
+|   |   |-- home_wishlist_items.php
+|   |   |-- nav copy.php
+|   |   |-- nav.php
+|   |   |-- wishlet_list.php
+|   |-- 404.php
+|   |-- home copy.php
+|   |-- home.php
+|   |-- login.php
+|   |-- register.php
+|   |-- test-nav.php
+|   |-- unassigned.php
+|   |-- wishlist.php
+|-- .env
+|-- .gitignore
+|-- .htaccess
+|-- android-chrome-192x192.png
+|-- android-chrome-512x512.png
+|-- apple-touch-icon.png
+|-- auth-google.php
+|-- auth-google-callback.php
+|-- browserconfig.xml
+|-- capture.php
+|-- catalog.php
+|-- composer.json
+|-- composer.lock
+|-- db.php
+|-- favicon.ico
+|-- favicon-16x16.png
+|-- favicon-32x32.png
+|-- google-provider.php
+|-- index.php
+|-- input.css
+|-- landwind.html
+|-- LICENSE
+|-- mstile-150x150.png
+|-- output.css
+|-- package.json
+|-- package-lock.json
+|-- product.php
+|-- Project_Brief.md
+|-- project-tree.txt
+|-- README.md
+|-- site.webmanifest
+|-- structure.txt
+|-- tailwind.config.js
+|-- verify.php
+
+
+
+
+I am using PDO and have a dedicated db.php that handles it.
+I use index.php to handle the routes.
+
+The piece that I am trying to build the item list on the home page. Here is the views/home.php
+
+
 # Project Brief: Wishlet (PHP / Tailwind / HTMX)
 
 ## 1. Tech Stack & Architecture
