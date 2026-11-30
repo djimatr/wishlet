@@ -54,7 +54,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($productUrl === '' || $itemName === '') {
         $error = 'A product URL and an item name are both required.';
     } else {
-        $productUrl = applyAmazonAffiliateTag($productUrl, 'yourtag-20');
+        $productUrl = applyAffiliateTag($productUrl);
 
         $stmt = $pdo->prepare(
             'INSERT INTO wishlist_items (user_id, item_name, product_url, image_url, price)

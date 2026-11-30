@@ -1,37 +1,90 @@
 <?php
 // app/helpers.php
 // Shared helpers. The function_exists guard is safe HERE because this file
-// contains nothing else — the definition always executes before any caller.
+// contains nothing else — the definitions always execute before any caller.
 
-if (!function_exists('applyAmazonAffiliateTag')) {
-    function applyAmazonAffiliateTag($url, $affiliateTag = 'yourtag-20')
+if (!function_exists('affiliate_host_matches')) {
+    /**
+     * True when $host is $domain itself or a subdomain of it.
+     * 'www.ebay.co.uk' matches 'ebay.co.uk'; 'notamazon.com' does NOT match 'amazon.com'.
+     * (The old regex tested the whole URL, so 'someamazon.example.com' would
+     * have been tagged — host-suffix matching fixes that.)
+     */
+    function affiliate_host_matches(string $host, string $domain): bool
     {
+        $domain = strtolower($domain);
+        return $host === $domain || substr($host, -(strlen($domain) + 1)) === '.' . $domain;
+    }
+}
+
+if (!function_exists('affiliate_set_param')) {
+    /** Append/overwrite a query parameter while preserving everything else. */
+    function affiliate_set_param(string $url, string $key, string $value): string
+    {
+        $parsed = parse_url($url);
+        $params = [];
+        if (!empty($parsed['query'])) {
+            parse_str($parsed['query'], $params);
+        }
+        $params[$key] = $value;
+
+        $scheme   = isset($parsed['scheme']) ? $parsed['scheme'] . '://' : 'https://';
+        $host     = $parsed['host'] ?? '';
+        $port     = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+        $path     = $parsed['path'] ?? '';
+        $query    = '?' . http_build_query($params);
+        $fragment = isset($parsed['fragment']) ? '#' . $parsed['fragment'] : '';
+
+        return $scheme . $host . $port . $path . $query . $fragment;
+    }
+}
+
+if (!function_exists('applyAffiliate')) {
+    /**
+     * Tag $url for whichever affiliate program matches its host.
+     * Rules live in app/affiliate_config.php; unmatched URLs pass through.
+     */
+    function applyAffiliate(string $url): string
+    {
+        // Normalize scheme-less input, same as the old Amazon-only version.
         if (!preg_match('~^(?:f|ht)tps?://~i', $url)) {
             $url = 'https://' . $url;
         }
 
-        if (preg_match('/amazon\.[a-z\.]+/i', $url)) {
-            $parsedUrl = parse_url($url);
+        static $config = null;
+        if ($config === null) {
+            $config = require __DIR__ . '/affiliate_config.php';
+        }
 
-            if (isset($parsedUrl['host']) && strpos($parsedUrl['host'], 'amzn.to') !== false) {
-                return $url;
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($host === '') {
+            return $url;
+        }
+
+        foreach ($config as $site) {
+            $matched = false;
+            foreach ($site['domains'] as $domain) {
+                if (affiliate_host_matches($host, $domain)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                continue;
             }
 
-            $queryParams = [];
-            if (isset($parsedUrl['query'])) {
-                parse_str($parsedUrl['query'], $queryParams);
+            foreach ($site['skip_domains'] ?? [] as $skip) {
+                if (affiliate_host_matches($host, $skip)) {
+                    return $url;
+                }
             }
 
-            $queryParams['tag'] = $affiliateTag;
-            $parsedUrl['query'] = http_build_query($queryParams);
-
-            $scheme   = isset($parsedUrl['scheme']) ? $parsedUrl['scheme'] . '://' : 'https://';
-            $host     = $parsedUrl['host'] ?? '';
-            $path     = $parsedUrl['path'] ?? '';
-            $query    = isset($parsedUrl['query']) ? '?' . $parsedUrl['query'] : '';
-            $fragment = isset($parsedUrl['fragment']) ? '#' . $parsedUrl['fragment'] : '';
-
-            return $scheme . $host . $path . $query . $fragment;
+            if ($site['type'] === 'param') {
+                return affiliate_set_param($url, $site['param'], $site['value']);
+            }
+            if ($site['type'] === 'wrapper') {
+                return str_replace('{url}', rawurlencode($url), $site['template']);
+            }
         }
 
         return $url;
