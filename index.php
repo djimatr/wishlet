@@ -327,6 +327,121 @@ switch ($path) {
         header('Location: ' . (function_exists('appBasePath') ? appBasePath() : '') . '/wishlist');
         exit;
 
+    //wishlist/{gid}    
+    case (bool) preg_match('#^/wishlist/(\d+)$#', $path, $matches):
+        requireAuth();
+
+        $wishletId = (int) $matches[1];
+        $userId    = (int) $_SESSION['user_id'];
+        $base      = $scriptDir ?? (function_exists('appBasePath') ? appBasePath() : '');
+
+        // Fetch the group — ownership enforced by the WHERE clause
+        $stmtWishlet = $pdo->prepare(
+            'SELECT w.id, w.name, w.event_type, w.event_date, w.created_at,
+                    et.label AS event_type_label
+            FROM wishlets w
+            LEFT JOIN event_types et ON et.slug = w.event_type
+            WHERE w.id = ? AND w.user_id = ?
+            LIMIT 1'
+        );
+        $stmtWishlet->execute([$wishletId, $userId]);
+        $wishlet = $stmtWishlet->fetch(PDO::FETCH_ASSOC);
+
+        if (!$wishlet) {
+            http_response_code(404);
+            require 'views/404.php';
+            break;
+        }
+
+        // All items in this group, newest first
+        $stmtItems = $pdo->prepare(
+            'SELECT id, item_name, product_url, image_url, price, created_at
+            FROM wishlist_items
+            WHERE user_id = ? AND wishlet_id = ?
+            ORDER BY id DESC'
+        );
+        $stmtItems->execute([$userId, $wishletId]);
+        $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+        // All the caller's groups — needed by the assign dropdown in the edit form
+        $wishletsStmt = $pdo->prepare('SELECT id, name FROM wishlets WHERE user_id = ? ORDER BY name ASC');
+        $wishletsStmt->execute([$userId]);
+        $wishlets = $wishletsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Nav badge
+        $stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ?');
+        $stmtCount->execute([$userId]);
+        $wishlistCount = (int) $stmtCount->fetchColumn();
+        $userName      = $_SESSION['first_name'] ?? 'Friend';
+
+        require __DIR__ . '/views/wishlet_view.php';
+    break;
+
+    //wishlist-items/{id}/update
+    case (bool) preg_match('#^/wishlist-items/(\d+)/update$#', $path, $matches):
+        if ($method !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
+        if (empty($_SESSION['user_id'])) {
+            http_response_code(401);
+            exit;
+        }
+
+        $itemId = (int) $matches[1];
+        $userId = (int) $_SESSION['user_id'];
+        $base   = $scriptDir ?? (function_exists('appBasePath') ? appBasePath() : '');
+
+        $name   = trim((string) ($_POST['item_name'] ?? ''));
+        $price  = trim((string) ($_POST['price'] ?? ''));
+        $rawGid = trim((string) ($_POST['wishlet_id'] ?? ''));
+        $newGid = null;   // NULL = back to the Unassigned inbox
+
+        if ($name === '') {
+            http_response_code(422);
+            exit('Item name cannot be empty.');
+        }
+
+        // Item must exist and belong to the caller
+        $check = $pdo->prepare('SELECT wishlet_id FROM wishlist_items WHERE id = ? AND user_id = ? LIMIT 1');
+        $check->execute([$itemId, $userId]);
+        if ($check->fetchColumn() === false) {
+            http_response_code(404);
+            require 'views/404.php';
+            break;
+        }
+
+        // Target group (if given) must belong to the caller too
+        if ($rawGid !== '' && ctype_digit($rawGid) && (int) $rawGid > 0) {
+            $own = $pdo->prepare('SELECT id FROM wishlets WHERE id = ? AND user_id = ? LIMIT 1');
+            $own->execute([(int) $rawGid, $userId]);
+            if ($own->fetchColumn() === false) {
+                http_response_code(403);
+                exit;
+            }
+            $newGid = (int) $rawGid;
+        }
+
+        $upd = $pdo->prepare(
+            'UPDATE wishlist_items SET item_name = ?, price = ?, wishlet_id = ? WHERE id = ? AND user_id = ?'
+        );
+        $upd->execute([
+            mb_substr($name, 0, 200),
+            $price !== '' ? $price : null,
+            $newGid,
+            $itemId,
+            $userId,
+        ]);
+
+        // Return to the group page they came from (fallback: dashboard)
+        $referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        if (preg_match('#/wishlist/(\d+)(?:[?#]|$)#', $referer, $m)) {
+            header('Location: ' . $base . '/wishlist/' . $m[1]);
+        } else {
+            header('Location: ' . $base . '/');
+        }
+        exit;
     
     case '/quick-save':
         requireAuth();
@@ -365,6 +480,115 @@ switch ($path) {
 
         require 'views/unassigned.php';
         break;
+
+    case (bool) preg_match('#^/wishlist/(\d+)$#', $path, $matches):
+        requireAuth();
+
+        $wishletId = (int) $matches[1];
+        $userId    = (int) $_SESSION['user_id'];
+        $base      = $scriptDir ?? (function_exists('appBasePath') ? appBasePath() : '');
+
+        // Fetch the group — ownership is enforced by the WHERE clause
+        $stmtWishlet = $pdo->prepare(
+            'SELECT w.id, w.name, w.event_type, w.event_date, w.created_at,
+                    et.label AS event_type_label
+            FROM wishlets w
+            LEFT JOIN event_types et ON et.slug = w.event_type
+            WHERE w.id = ? AND w.user_id = ?
+            LIMIT 1'
+        );
+        $stmtWishlet->execute([$wishletId, $userId]);
+        $wishlet = $stmtWishlet->fetch(PDO::FETCH_ASSOC);
+
+        if (!$wishlet) {
+            http_response_code(404);
+            require 'views/404.php';
+            break;
+        }
+
+        // All items in this group, newest first
+        $stmtItems = $pdo->prepare(
+            'SELECT id, item_name, product_url, image_url, price, created_at
+            FROM wishlist_items
+            WHERE user_id = ? AND wishlet_id = ?
+            ORDER BY id DESC'
+        );
+        $stmtItems->execute([$userId, $wishletId]);
+        $items = $stmtItems->fetchAll(PDO::FETCH_ASSOC);
+
+        // Nav badge count
+        $stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ?');
+        $stmtCount->execute([$userId]);
+        $wishlistCount = (int) $stmtCount->fetchColumn();
+        $userName      = $_SESSION['first_name'] ?? 'Friend';
+
+        require __DIR__ . '/views/wishlet_view.php';
+        break;
+
+        case (bool) preg_match('#^/wishlist-items/(\d+)/update$#', $path, $matches):
+        if ($method !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
+        if (empty($_SESSION['user_id'])) {
+            http_response_code(401);
+            exit;
+        }
+
+        $itemId = (int) $matches[1];
+        $userId = (int) $_SESSION['user_id'];
+        $base   = $scriptDir ?? (function_exists('appBasePath') ? appBasePath() : '');
+
+        $name   = trim((string) ($_POST['item_name'] ?? ''));
+        $price  = trim((string) ($_POST['price'] ?? ''));
+        $rawGid = trim((string) ($_POST['wishlet_id'] ?? ''));
+        $newGid = null;   // NULL = Unassigned inbox
+
+        if ($name === '') {
+            http_response_code(422);
+            exit('Item name cannot be empty.');
+        }
+
+        // Item must exist and belong to the caller
+        $check = $pdo->prepare('SELECT wishlet_id FROM wishlist_items WHERE id = ? AND user_id = ? LIMIT 1');
+        $check->execute([$itemId, $userId]);
+        if ($check->fetchColumn() === false) {
+            http_response_code(404);
+            require 'views/404.php';
+            break;
+        }
+
+        // Target group (if provided) must belong to the caller
+        if ($rawGid !== '' && ctype_digit($rawGid) && (int) $rawGid > 0) {
+            $own = $pdo->prepare('SELECT id FROM wishlets WHERE id = ? AND user_id = ? LIMIT 1');
+            $own->execute([(int) $rawGid, $userId]);
+            if ($own->fetchColumn() === false) {
+                http_response_code(403);
+                exit;
+            }
+            $newGid = (int) $rawGid;
+        }
+
+        $upd = $pdo->prepare(
+            'UPDATE wishlist_items SET item_name = ?, price = ?, wishlet_id = ? WHERE id = ? AND user_id = ?'
+        );
+        $upd->execute([
+            mb_substr($name, 0, 200),
+            $price !== '' ? $price : null,
+            $newGid,
+            $itemId,
+            $userId,
+        ]);
+
+        // Return to the group page they came from (fallback: dashboard)
+        $referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        if (preg_match('#/wishlist/(\d+)(?:[?#]|$)#', $referer, $m)) {
+            header('Location: ' . $base . '/wishlist/' . $m[1]);
+        } else {
+            header('Location: ' . $base . '/');
+        }
+    exit;
 
     case (bool) preg_match('#^/wishlist-items/(\d+)/assign$#', $path, $matches):
         if ($method !== 'POST') {
