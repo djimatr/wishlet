@@ -50,6 +50,15 @@ $dateLabel   = !empty($wishlet['event_date'])
                           d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
             </button>
+            <!-- NEW: Share button -->
+            <button type="button" id="share-open"
+                    class="p-2 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 border border-slate-200 transition"
+                    title="Share this group" aria-label="Share this group">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M8.59 13.51l6.83 3.98m-.01-10.98l-6.82 3.97M19 7a2 2 0 11-4 0 2 2 0 014 0zM7 12a2 2 0 11-4 0 2 2 0 014 0zm12 5a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+            </button>
             <a href="<?= htmlspecialchars(url('dashboard'), ENT_QUOTES, 'UTF-8') ?>"
                class="bg-white hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl border border-slate-200 shadow-sm text-sm transition">
                 &larr; Back to Dashboard
@@ -280,8 +289,47 @@ $dateLabel   = !empty($wishlet['event_date'])
                             class="px-4 py-2 text-sm font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
                         Yes, delete group
                     </button>
+                    
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- NEW: Share modal -->
+<div id="share-modal" class="hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="absolute inset-0 bg-slate-900/50" data-share-close></div>
+    <div class="relative flex min-h-full items-center justify-center p-4">
+        <div class="relative w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200">
+            <div class="flex items-start justify-between p-4 border-b border-slate-200 rounded-t">
+                <h3 id="share-title" class="text-lg font-semibold text-slate-900">Share this wishlet</h3>
+                <button type="button" data-share-close aria-label="Close"
+                        class="text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg p-1.5 transition">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 space-y-3">
+                <p class="text-sm text-slate-600">Anyone with this link can view the gift list. They log in to reserve gifts.</p>
+                <div class="flex items-center gap-2">
+                    <input type="text" readonly id="share-url"
+                           value="<?= htmlspecialchars($shareUrl, ENT_QUOTES, 'UTF-8') ?>"
+                           onclick="this.select()"
+                           class="flex-1 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600">
+                    <button type="button" id="share-copy"
+                            class="px-3 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-700 transition">
+                        Copy
+                    </button>
+                </div>
+                <form method="POST" action="<?= htmlspecialchars(url('wishlet.share', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="rotate">
+                    <button type="submit"
+                            class="text-xs font-semibold text-red-600 hover:text-red-700 hover:underline">
+                        Disable this link and generate a new one
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 </div>
@@ -316,6 +364,55 @@ $dateLabel   = !empty($wishlet['event_date'])
         el.addEventListener('click', closeModal);
     });
 
+       // NEW: share modal
+    var sModal = document.getElementById('share-modal');
+    var sOpen  = document.getElementById('share-open');
+    var sCopy  = document.getElementById('share-copy');
+
+    // Clipboard API needs a secure context (HTTPS/localhost).
+    // Fall back to execCommand for plain-HTTP dev hosts like wishlet.test.
+    function copyToClipboard(text, done) {
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done);
+            return;
+        }
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+        } catch (e) {
+            input.select(); // last resort: leave the text selected for manual Ctrl+C
+        }
+        document.body.removeChild(ta);
+        done();
+    }
+
+    if (sOpen) {
+        sOpen.addEventListener('click', function () {
+            sModal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        });
+        sModal.querySelectorAll('[data-share-close]').forEach(function (el) {
+            el.addEventListener('click', closeShareModal);
+        });
+        sCopy.addEventListener('click', function () {
+            var input = document.getElementById('share-url');
+            copyToClipboard(input.value, function () {
+                sCopy.textContent = 'Copied!';
+                setTimeout(function () { sCopy.textContent = 'Copy'; }, 1500);
+            });
+        });
+    }
+    function closeShareModal() {
+        sModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
     // NEW: group-delete modal wiring
     var gModal  = document.getElementById('group-delete-modal');
     var gOpen   = document.getElementById('group-delete-open');
@@ -345,6 +442,7 @@ $dateLabel   = !empty($wishlet['event_date'])
         if (e.key !== 'Escape') { return; }
         if (!modal.classList.contains('hidden')) { closeModal(); }
         if (!gModal.classList.contains('hidden')) { closeGroupModal(); }
+        if (!sModal.classList.contains('hidden')) { closeShareModal(); }
     });
 })();
 </script>
