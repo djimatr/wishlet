@@ -8,9 +8,8 @@ if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
     return;
 }
 
-// Token → group. Revoked tokens and deleted groups resolve to nothing.
 $stmt = $pdo->prepare(
-    'SELECT w.id, w.name, w.event_type, w.event_date,
+    'SELECT w.id, w.user_id, w.name, w.event_type, w.event_date,
             et.label AS event_type_label
      FROM wishlet_invites i
      INNER JOIN wishlets w ON w.id = i.wishlet_id
@@ -27,7 +26,6 @@ if (!$wishlet) {
     return;
 }
 
-// Live items, including who claimed them (claims UI comes next)
 $stmtItems = $pdo->prepare(
     'SELECT wi.id, wi.item_name, wi.product_url, wi.image_url, wi.price,
             wi.claimed_by, u.first_name AS claimed_by_name
@@ -43,5 +41,16 @@ $eventLabel = $wishlet['event_type_label']
     ?: ucwords(str_replace('_', ' ', (string) ($wishlet['event_type'] ?? 'general')));
 
 $isAuthenticated = !empty($_SESSION['user_id']);
+$userId          = (int) ($_SESSION['user_id'] ?? 0);
+$isOwner         = $isAuthenticated && (int) $wishlet['user_id'] === $userId;
+
+// CSRF token for claim/unclaim forms (only meaningful when logged in)
+$csrf = '';
+if ($isAuthenticated) {
+    if (empty($_SESSION['claim_csrf'])) {
+        $_SESSION['claim_csrf'] = bin2hex(random_bytes(16));
+    }
+    $csrf = $_SESSION['claim_csrf'];
+}
 
 require view('shared_view.php');
