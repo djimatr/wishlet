@@ -5,6 +5,13 @@
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $homeUrl = (appBasePath() !== '' ? appBasePath() . '/' : '/');
 
+// Optional return-to target (only shared-list paths are allowed)
+$next = (string) ($_GET['next'] ?? ($_POST['next'] ?? ''));
+if (!preg_match('#^/w/[a-f0-9]{32}$#', $next)) {
+    $next = '';
+}
+$redirectUrl = $next !== '' ? appBasePath() . $next : $homeUrl;
+
 // If already logged in, redirect to home
 if (isset($_SESSION['user_id'])) {
     header('Location: ' . $homeUrl, true, 302);
@@ -40,11 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['auth_provider'] = 'email';
 
                 if (isHtmxRequest()) {
-                    header('HX-Redirect: ' . $homeUrl);
+                    header('HX-Redirect: ' . $redirectUrl);
                     exit;
                 }
 
-                header('Location: ' . $homeUrl, true, 302);
+                header('Location: ' . $redirectUrl, true, 302);
                 exit;
             }
         } else {
@@ -152,6 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     placeholder="Password"
                                     required
                                 />
+                                <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES, 'UTF-8') ?>">
                                 <button
                                     type="submit"
                                     class="mt-5 tracking-wide font-semibold bg-green-400 hover:bg-green-700 text-gray-900 hover:text-white w-full py-4 rounded-lg transition-all duration-300 ease-in-out flex items-center justify-center focus:outline-none"

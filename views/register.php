@@ -6,6 +6,14 @@
 $message = '';
 $success = false;
 
+// ★ (1) Read and validate the return-to target — ONCE, at the top,
+// ★ before the POST block. On first page load it comes from $_GET
+// ★ (the Sign up link); on form submit it comes from $_POST (hidden field).
+$next = (string) ($_GET['next'] ?? ($_POST['next'] ?? ''));
+if (!preg_match('#^/w/[a-f0-9]{32}$#', $next)) {
+    $next = '';   // anything else (or empty) → no redirect thread
+}
+
 // Handle HTMX POST submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Security check: Ensure request is from HTMX
@@ -42,21 +50,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, password_hash, verification_token) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$firstName, $lastName, $email, $passwordHash, $token]);
 
-        // TODO: Send verification email using mail() or PHPMailer
-        // $verifyLink = "http://localhost/wishlet/verify.php?token=" . $token;
-        // mail($email, "Confirm Your Wishlet Account", "Click here to verify: " . $verifyLink);
-
         // Return success HTML fragment to HTMX target
         echo '<div class="p-6 bg-green-50 border border-green-200 rounded-xl text-center">
                 <h3 class="text-lg font-bold text-green-800 mb-2">✓ Registration Successful!</h3>
                 <p class="text-green-700 text-sm">We\'ve sent a confirmation link to <strong>' . htmlspecialchars($email) . '</strong>. Please check your inbox to activate your account.</p>';
 
-        // DEV-ONLY: XAMPP can't send mail, so show the verification link.
-        // REMOVE this block in production (PHPMailer will handle it).
+        // ★ (3) Dev verify link now carries ?next= so the shared-list thread
+        // ★ survives verification (used by the verify page's Go-to-Login button)
         if (($_SERVER['HTTP_HOST'] ?? '') === 'wishlet.test' || ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
             echo '<p class="text-xs text-slate-500 mt-3 break-all">Dev shortcut — verify link: '
                 . '<a class="text-blue-600 underline" href="'
-                . htmlspecialchars(url('verify') . '?token=' . $token)
+                . htmlspecialchars(
+                    url('verify') . '?token=' . $token
+                    . ($next !== '' ? '&next=' . urlencode($next) : '')
+                  )
                 . '">verify this account</a></p>';
         }
 
@@ -73,10 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <title>Register - Wishlet</title>
-    <!-- Must come BEFORE the htmx script tag -->
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- HTMX error visibility -->
     <meta name="htmx-config"
           content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true},{"code":"...","swap":false}]}'>
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
 <body class="bg-slate-50 min-h-screen flex items-center justify-center p-6">
@@ -88,13 +96,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <!-- Response Container for HTMX -->
-        <div id="form-response"></div>
+        <div id="form-response" class="mb-4"></div>
+        <div id="form-error" class="mb-4"></div>
 
         <!-- Registration Form -->
         <form hx-post="<?= htmlspecialchars(url('register'), ENT_QUOTES, 'UTF-8') ?>"
               hx-target="#form-response"
+              hx-target-error="#form-error"
               hx-swap="innerHTML"
               class="space-y-4">
+
+            <!-- ★ (2) The hidden field: on submit, $next travels with the POST,
+             <!-- ★ so the handler can thread it into the dev verify link -->
+            <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
@@ -130,7 +144,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
 
         <p class="text-center text-xs text-slate-500 mt-6">
-            Already have an account? <a href="<?= htmlspecialchars(url('login'), ENT_QUOTES, 'UTF-8') ?>" class="text-blue-600 font-medium hover:underline">Log in</a>
+            Already have an account?
+            <!-- ★ The login link keeps the thread too -->
+            <a href="<?= htmlspecialchars(
+                    url('login') . ($next !== '' ? '?next=' . urlencode($next) : ''),
+                    ENT_QUOTES, 'UTF-8'
+                ) ?>" class="text-blue-600 font-medium hover:underline">Log in</a>
         </p>
     </div>
 

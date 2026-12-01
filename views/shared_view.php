@@ -1,12 +1,16 @@
 <?php
 // views/shared_view.php — public gift list
-// Provided: $wishlet, $items, $eventLabel, $isAuthenticated, $isOwner, $csrf
+// Provided by app/routes/shared_view.php:
+//   $wishlet, $items, $eventLabel, $isAuthenticated, $isOwner, $csrf, $token
 
 $wishletName = htmlspecialchars((string) $wishlet['name'], ENT_QUOTES, 'UTF-8');
 $eventLabel  = htmlspecialchars((string) $eventLabel, ENT_QUOTES, 'UTF-8');
 $dateLabel   = !empty($wishlet['event_date']) ? date('M j, Y', strtotime($wishlet['event_date'])) : '';
-$claimUrl    = htmlspecialchars(url('shared.claim', ['token' => $routeParams['token'] ?? '']), ENT_QUOTES, 'UTF-8');
 $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
+
+// Return-to target for the login/register links
+$nextParam   = '?next=' . urlencode('/w/' . $token);
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,9 +29,9 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
                    class="text-sm font-semibold text-slate-600 hover:text-slate-900">My Dashboard</a>
             <?php else: ?>
                 <div class="flex items-center gap-2 text-sm">
-                    <a href="<?= htmlspecialchars(url('login'), ENT_QUOTES, 'UTF-8') ?>"
+                    <a href="<?= htmlspecialchars(url('login') . $nextParam, ENT_QUOTES, 'UTF-8') ?>"
                        class="font-semibold text-slate-600 hover:text-slate-900">Log in</a>
-                    <a href="<?= htmlspecialchars(url('register'), ENT_QUOTES, 'UTF-8') ?>"
+                    <a href="<?= htmlspecialchars(url('register') . $nextParam, ENT_QUOTES, 'UTF-8') ?>"
                        class="font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg">Sign up</a>
                 </div>
             <?php endif; ?>
@@ -50,9 +54,9 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
         <?php if (!$isAuthenticated): ?>
             <div class="mb-6 bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-800">
                 <strong>You've been invited!</strong>
-                <a href="<?= htmlspecialchars(url('login'), ENT_QUOTES, 'UTF-8') ?>" class="underline font-semibold">Log in</a>
+                <a href="<?= htmlspecialchars(url('login') . $nextParam, ENT_QUOTES, 'UTF-8') ?>" class="underline font-semibold">Log in</a>
                 or
-                <a href="<?= htmlspecialchars(url('register'), ENT_QUOTES, 'UTF-8') ?>" class="underline font-semibold">create an account</a>
+                <a href="<?= htmlspecialchars(url('register') . $nextParam, ENT_QUOTES, 'UTF-8') ?>" class="underline font-semibold">create an account</a>
                 to reserve gifts from this list.
             </div>
         <?php elseif ($isOwner): ?>
@@ -73,9 +77,13 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
                     $mine       = $claimed && (int) $item['claimed_by'] === (int) ($_SESSION['user_id'] ?? 0);
                     $claimer    = htmlspecialchars((string) ($item['claimed_by_name'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $canReserve = $isAuthenticated && !$isOwner && !$claimed;
+                    // Built per-item with BOTH params — this is the fix
+                   $claimUrl = htmlspecialchars(
+                        url('shared.claim', ['token' => $token, 'id' => $itemId]),
+                        ENT_QUOTES, 'UTF-8'
+                    );
                 ?>
                     <div class="p-4 flex items-center gap-4 <?= ($claimed && !$mine) ? 'opacity-60' : '' ?>">
-                        <!-- Thumbnail -->
                         <div class="shrink-0 w-14 h-14 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center overflow-hidden">
                             <?php if (!empty($item['image_url'])): ?>
                                 <img src="<?= htmlspecialchars((string) $item['image_url'], ENT_QUOTES, 'UTF-8') ?>"
@@ -87,7 +95,6 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
                             <?php endif; ?>
                         </div>
 
-                        <!-- Name / meta -->
                         <div class="min-w-0 flex-1">
                             <?php if (!empty($item['product_url'])): ?>
                                 <a href="<?= htmlspecialchars((string) $item['product_url'], ENT_QUOTES, 'UTF-8') ?>"
@@ -109,7 +116,6 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
                             </p>
                         </div>
 
-                        <!-- Claim state / actions -->
                         <?php if ($mine): ?>
                             <div class="shrink-0 flex items-center gap-2">
                                 <span class="inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-full bg-emerald-100 text-emerald-800">
@@ -118,8 +124,7 @@ $csrfHtml    = htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8');
                                 <form method="POST" action="<?= $claimUrl ?>">
                                     <input type="hidden" name="csrf" value="<?= $csrfHtml ?>">
                                     <input type="hidden" name="action" value="unclaim">
-                                    <button type="submit"
-                                            class="text-xs font-semibold text-slate-500 hover:text-red-600 hover:underline">
+                                    <button type="submit" class="text-xs font-semibold text-slate-500 hover:text-red-600 hover:underline">
                                         Undo
                                     </button>
                                 </form>

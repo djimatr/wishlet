@@ -29,18 +29,30 @@ if (!function_exists('url')) {
      * url('wishlet.view', ['id' => 5])  →  '/wishlet/wishlist/5'
      * Query strings stay manual:        url('items.partial') . '?wishlet_id=3'
      */
-    function url(string $name, array $params = []): string
-    {
-        $route = routes()[$name] ?? null;
-        if ($route === null) {
-            throw new InvalidArgumentException("Unknown route '{$name}'.");
+        function url(string $name, array $params = []): string
+        {
+            $route = routes()[$name] ?? null;
+            if ($route === null) {
+                throw new InvalidArgumentException("Unknown route '{$name}'.");
+            }
+            $path = $route[1];
+
+            // NEW: matches BOTH '{id}' and '{token:[a-f0-9]+}' (custom captures)
+            foreach ($params as $key => $value) {
+                $path = preg_replace(
+                    '#\{' . preg_quote($key, '#') . '(?::[^}]+)?\}#',
+                    rawurlencode((string) $value),
+                    $path
+                );
+            }
+
+            // Guard: any remaining placeholder = missing param (keep this!)
+            if (preg_match('/\{[a-zA-Z_]+[:}]/', $path)) {
+                throw new InvalidArgumentException("url('{$name}'): missing parameter(s) → {$path}");
+            }
+
+            return appBasePath() . $path;
         }
-        $path = $route[1];
-        foreach ($params as $key => $value) {
-            $path = str_replace('{' . $key . '}', rawurlencode((string) $value), $path);
-        }
-        return appBasePath() . $path;
-    }
 }
 
 if (!function_exists('affiliate_host_matches')) {
