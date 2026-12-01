@@ -1,6 +1,6 @@
 {
     "require": {
-        "phpmailer/phpmailer": "^7.0",
+        "phpmailer/phpmailer": "^7.3",
         "league/oauth2-client": "^2.10",
         "league/oauth2-google": "^5.0",
         "vlucas/phpdotenv": "^5.8"

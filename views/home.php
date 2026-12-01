@@ -174,7 +174,68 @@ $addItemUrl = $base . '/add-item';
     </div>
   
 </form>
-
+<?php if (!empty($reservations)): ?>
+    <section class="mt-8">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            🎁 Gifts You're Giving
+            <span class="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold">
+                <?= count($reservations) ?>
+            </span>
+        </h2>
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100 mt-3">
+            <?php foreach ($reservations as $r):
+                $rName  = htmlspecialchars((string) $r['item_name'], ENT_QUOTES, 'UTF-8');
+                $rGroup = htmlspecialchars((string) $r['wishlet_name'], ENT_QUOTES, 'UTF-8');
+                $rPrice = trim((string) ($r['price'] ?? ''));
+                $rListUrl = !empty($r['share_token'])
+                    ? url('shared.view', ['token' => $r['share_token']])
+                    : '';
+            ?>
+                <div class="p-4 flex items-center gap-4">
+                    <div class="shrink-0 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center overflow-hidden res-thumb"
+                        style="width: 56px; height: 56px; flex: 0 0 56px;">
+                        <?php if (!empty($r['image_url'])): ?>
+                            <img src="<?= htmlspecialchars((string) $r['image_url'], ENT_QUOTES, 'UTF-8') ?>"
+                                alt="" loading="lazy"
+                                style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                        <?php else: ?>
+                            <span class="text-slate-400">🎁</span>
+                        <?php endif; ?>
+                    </div>
+                    <!-- rest of the row unchanged -->
+                    <div class="min-w-0 flex-1">
+                        <p class="font-medium text-slate-900 text-sm truncate"><?= $rName ?></p>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            for <span class="font-semibold text-slate-600"><?= $rGroup ?></span>
+                            &middot; reserved
+                            <?= date('M j', strtotime($r['claimed_at'])) ?>
+                            <?php if ($rPrice !== ''): ?>
+                                &middot; <?= $rPrice[0] === '$' ? htmlspecialchars($rPrice, ENT_QUOTES, 'UTF-8') : '$' . htmlspecialchars($rPrice, ENT_QUOTES, 'UTF-8') ?>
+                            <?php endif; ?>
+                        </p>
+                    </div>
+                    <div class="shrink-0 flex items-center gap-3">
+                        <?php if ($rListUrl !== ''): ?>
+                            <a href="<?= htmlspecialchars($rListUrl, ENT_QUOTES, 'UTF-8') ?>"
+                               class="text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                                View List
+                            </a>
+                        <?php endif; ?>
+                        <form method="POST" action="<?= htmlspecialchars(url('shared.claim', ['token' => $r['share_token'], 'id' => $r['id']]), ENT_QUOTES, 'UTF-8') ?>"
+                              onsubmit="return confirm('Undo your reservation for &quot;<?= $rName ?>&quot;?');">
+                            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['claim_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="action" value="unclaim">
+                            <button type="submit"
+                                    class="text-xs font-semibold text-slate-500 hover:text-red-600 hover:underline">
+                                Undo
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
    <?php require __DIR__ . '/partials/wishlet_list.php'; ?>
         <!-- Grid Layout for Form & Custom List -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">

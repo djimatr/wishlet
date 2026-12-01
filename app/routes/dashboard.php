@@ -60,4 +60,21 @@ $products = $stmtProducts->fetchAll();
 $baseUrl   = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . "://$_SERVER[HTTP_HOST]";
 $targetUrl = $baseUrl . $scriptDir . '/index';
 
+// Gifts this user has reserved on other people's lists (Elfster-style "your picks")
+$stmtReservations = $pdo->prepare(
+    'SELECT wi.id, wi.item_name, wi.price, wi.image_url, wi.claimed_at,
+            w.id AS wishlet_id, w.name AS wishlet_name, w.event_date,
+            (SELECT token FROM wishlet_invites i
+              WHERE i.wishlet_id = w.id AND i.email IS NULL AND i.status <> ?)
+              AS share_token
+     FROM wishlist_items wi
+     INNER JOIN wishlets w ON w.id = wi.wishlet_id
+     WHERE wi.claimed_by = ?
+       AND wi.deleted_at IS NULL
+       AND w.deleted_at IS NULL
+     ORDER BY wi.claimed_at DESC'
+);
+$stmtReservations->execute(['revoked', $userId]);
+$reservations = $stmtReservations->fetchAll(PDO::FETCH_ASSOC);
+
 require view('home.php');

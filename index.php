@@ -5,6 +5,7 @@ require_once __DIR__ . '/db.php';
 session_start();
 require_once __DIR__ . '/app/middleware.php';
 require_once __DIR__ . '/app/helpers.php';
+require_once __DIR__ . '/app/mailer.php';
 
 // 1. Subdirectory installs (e.g. /wishlet/) and request path
 $requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';

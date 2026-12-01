@@ -73,6 +73,31 @@ if ($action === 'unclaim') {
     }
 }
 
+// Notify the group owner (Elfster behavior)
+if ($upd->rowCount() > 0) {
+    $ownerStmt = $pdo->prepare('SELECT email, first_name FROM users WHERE id = ?');
+    $ownerStmt->execute([(int) $wishlet['user_id']]);
+    $owner = $ownerStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($owner) {
+        $itemStmt = $pdo->prepare('SELECT item_name FROM wishlist_items WHERE id = ?');
+        $itemStmt->execute([$itemId]);
+        $itemName = (string) $itemStmt->fetchColumn();
+
+        $guestName = $_SESSION['first_name'] ?? 'A guest';
+        $listUrl   = $scheme . '://' . $_SERVER['HTTP_HOST'] . appBasePath() . url('wishlet.view', ['id' => $wishlet['id']]);
+
+        send_mail(
+            $owner['email'],
+            (string) $owner['first_name'],
+            $guestName . ' reserved a gift on your list',
+            '<p style="font-family:sans-serif">' . htmlspecialchars($guestName) .
+            ' reserved <strong>' . htmlspecialchars($itemName) . '</strong> on your wishlet.</p>' .
+            '<p style="font-family:sans-serif"><a href="' . $listUrl . '">View your list</a></p>'
+        );
+    }
+}
+
 // Back to the shared list
 header('Location: ' . url('shared.view', ['token' => $token]));
 exit;
