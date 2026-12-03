@@ -100,17 +100,23 @@ over HTTP needs the `execCommand` fallback in the share-modal copy button.
 sendmail stub; Mercury is local-only). Don't fight it.
 - **Prod:** Linux host, PHPMailer over the HOST'S SMTP relay (not Gmail —
 avoids app passwords and rate limits).
-- **Linux test box (first deploy is a test, not a launch):** four things bite, in
-this order — `vendor/` is gitignored, so `composer install` first or every request
-dies on autoload; `.env` must exist (DB_* now read from it, with XAMPP values as
-defaults); Apache needs `AllowOverride All` + mod_rewrite or every route 404s; and
-`storage/mail_outbox/` must be writable by the web user. The log driver now returns
-false when it cannot write, instead of claiming success — trust the return value.
+- **Linux test box (first deploy is a test, not a launch):** hit `GET /healthz` first —
+it reports autoloader, DB, outbox writability, PHP version, clock agreement and
+pending migrations in one JSON body (200 ok/degraded, 503 fail). It is public, so it
+names checks but hides versions/paths unless you're signed in. Then the four things
+that bite, in this order — `vendor/` is gitignored, so `composer install` first or
+every request dies on autoload; `.env` must exist (DB_* now read from it, with XAMPP
+values as defaults); Apache needs `AllowOverride All` + mod_rewrite or every route
+404s; and `storage/mail_outbox/` must be writable by the web user. The log driver now
+returns false when it cannot write, instead of claiming success — trust the return
+value.
 - **Email architecture (built, all three wired):** `app/mail_config.php` driver switch —
 `log` on dev (writes rendered emails to `storage/mail_outbox/` as HTML files,
 gitignored) / `smtp` on prod. One `send_mail()` API in `app/mailer.php`,
 identical call sites in both environments. Wired: verification, claim
-notification, invitation (Share modal → `wishlet_invite.php`).
+notification, invitation (Share modal → `wishlet_invite.php`). Outbox filenames carry
+a random suffix: `timestamp_subject` alone collided for a batch sent within the same
+second, so each file overwrote the last and five invitations looked like one.
 - **Acceptance means "a signed-in human opened it":** an emailed invite (`email` set)
 flips to `accepted` + `invited_user_id` + `accepted_at` on the first view by ANY
 signed-in account. The invited address is deliberately NOT compared — pending
@@ -118,7 +124,13 @@ already grants full access, so matching bought no security and only stranded gue
 who registered under a different address. Anonymous views never count: mail scanners
 fetch every URL in a message and would fake the whole funnel in seconds. Public
 share-link rows (`email IS NULL`) are never marked — they belong to the group, not a
-person. Re-inviting the same address reuses the live token.
+person. Re-inviting the same address reuses the live token. The Share modal lists
+these rows with their state (sent / opened + date, N reserved), and shows the
+opener's address when it differs from the invited one — that mismatch is the only
+signal that a link was forwarded, so it is displayed rather than blocked.
+Invite results come back as a one-shot session flash (`invite_flash`), not query
+params: the message has to name WHICH addresses were skipped (your own, invalid),
+and email addresses do not belong in URLs that land in history and logs.
 - **Absolute links come from `absoluteUrl()`** (`app/helpers.php`) — the one place
 that derives scheme + host; `url()` already carries the base path. Three handlers
 used to each recompute `$scheme` and one never defined it, shipping

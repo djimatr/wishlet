@@ -38,6 +38,24 @@ $wishletsStmt = $pdo->prepare('SELECT id, name FROM wishlets WHERE user_id = ? O
 $wishletsStmt->execute([$userId]);
 $wishlets = $wishletsStmt->fetchAll(PDO::FETCH_ASSOC);
 
+// Invitations for this group — the funnel: sent (created_at) → opened (accepted_at)
+// → reserved (claimed_count). Link-style rows (email IS NULL) are the public share
+// link, not an invitation to a person, so they are excluded here.
+$invitesStmt = $pdo->prepare(
+    'SELECT i.id, i.email, i.status, i.created_at, i.accepted_at, i.invited_user_id,
+            u.email AS accepted_by_email,
+            (SELECT COUNT(*) FROM wishlist_items wi
+              WHERE wi.wishlet_id = i.wishlet_id
+                AND wi.claimed_by = i.invited_user_id
+                AND wi.deleted_at IS NULL) AS claimed_count
+     FROM wishlet_invites i
+     LEFT JOIN users u ON u.id = i.invited_user_id
+     WHERE i.wishlet_id = ? AND i.email IS NOT NULL
+     ORDER BY i.created_at DESC, i.id DESC'
+);
+$invitesStmt->execute([$wishletId]);
+$invites = $invitesStmt->fetchAll(PDO::FETCH_ASSOC);
+
 // Nav badge
 $stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ? AND deleted_at IS NULL');
 $stmtCount->execute([$userId]);

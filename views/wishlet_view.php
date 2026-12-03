@@ -13,13 +13,52 @@ $dateLabel   = !empty($wishlet['event_date'])
     ? date('M j, Y', strtotime($wishlet['event_date']))
     : '';
 
-// Invitation result banner (the invite form is a plain POST → redirect → GET)
-$inviteNotice = [
-    'sent'     => ['bg-emerald-50 border-emerald-200 text-emerald-800', 'Invitation sent.'],
-    'invalid'  => ['bg-amber-50 border-amber-200 text-amber-800',      'That doesn\'t look like an email address.'],
-    'self'     => ['bg-amber-50 border-amber-200 text-amber-800',      'You already have this list — invite someone else.'],
-    'mailfail' => ['bg-red-50 border-red-200 text-red-800',            'The invitation was created but the email could not be sent.'],
-][$_GET['invite'] ?? ''] ?? null;
+// Invitation result banner. The invite handler leaves a one-shot flash naming what
+// happened (and which addresses were skipped) — read it here, then clear it, so a
+// refresh doesn't repeat the message.
+$inviteFlash = $_SESSION['invite_flash'] ?? null;
+unset($_SESSION['invite_flash']);
+
+$inviteNotice = null;
+if (is_array($inviteFlash)) {
+    $fSent    = (int) ($inviteFlash['sent'] ?? 0);
+    $fFail    = (int) ($inviteFlash['fail'] ?? 0);
+    $fInvalid = array_filter((array) ($inviteFlash['invalid'] ?? []), 'is_string');
+    $fSelf    = array_filter((array) ($inviteFlash['self'] ?? []), 'is_string');
+    $fOver    = (int) ($inviteFlash['over'] ?? 0);
+    $fEmpty   = (bool) ($inviteFlash['empty'] ?? false);
+
+    $skipped = [];
+    if ($fSelf) {
+        $skipped[] = 'your own address (' . implode(', ', $fSelf) . ')';
+    }
+    if ($fInvalid) {
+        $skipped[] = count($fInvalid) === 1
+            ? 'an invalid address (' . implode(', ', $fInvalid) . ')'
+            : count($fInvalid) . ' invalid addresses (' . implode(', ', $fInvalid) . ')';
+    }
+
+    if ($fSent > 0) {
+        $msg = $fSent === 1 ? 'Invitation sent.' : 'Invitations sent to ' . $fSent . ' people.';
+        if ($skipped) {
+            $msg .= ' Skipped ' . implode(' and ', $skipped) . '.';
+        }
+        if ($fOver > 0) {
+            $msg .= ' ' . $fOver . ' more than the limit of 10 per send — send again for those.';
+        }
+        $inviteNotice = ['bg-emerald-50 border-emerald-200 text-emerald-800', $msg];
+    } elseif ($fFail > 0) {
+        $inviteNotice = ['bg-red-50 border-red-200 text-red-800',
+            'The invitation was created but the email could not be sent.'];
+    } elseif ($fEmpty) {
+        $inviteNotice = ['bg-amber-50 border-amber-200 text-amber-800',
+            'Type at least one email address.'];
+    } else {
+        $msg = 'Nothing sent — ' . ($skipped ? 'skipped ' . implode(' and ', $skipped) : 'no usable address')
+            . '.';
+        $inviteNotice = ['bg-amber-50 border-amber-200 text-amber-800', $msg];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -36,7 +75,7 @@ $inviteNotice = [
 <main class="max-w-3xl mx-auto px-4 py-8">
 
     <?php if ($inviteNotice): ?>
-        <div class="mb-5 px-4 py-3 rounded-xl border text-sm <?= $inviteNotice[0] ?>">
+        <div class="mb-5 px-4 py-3 rounded-xl border text-sm <?= $inviteNotice[0] ?>" data-invite-banner>
             <?= htmlspecialchars($inviteNotice[1], ENT_QUOTES, 'UTF-8') ?>
         </div>
     <?php endif; ?>
@@ -340,20 +379,93 @@ $inviteNotice = [
                 <hr class="border-slate-200">
                 <form method="POST" action="<?= htmlspecialchars(url('wishlet.invite', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>"
                       class="space-y-2">
-                    <label for="invite-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">
                         Invite by email
                     </label>
-                    <div class="flex items-center gap-2">
-                        <input type="email" id="invite-email" name="email" required
-                               placeholder="friend@example.com"
-                               class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <div id="invite-rows" class="space-y-2">
+                        <div class="flex items-center gap-2" data-invite-row>
+                            <input type="email" name="email[]" required
+                                   placeholder="friend@example.com"
+                                   class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <button type="button" data-invite-remove aria-label="Remove this address"
+                                    class="shrink-0 p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" id="invite-add"
+                                class="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:text-slate-400 disabled:no-underline">
+                            + Add another
+                        </button>
                         <button type="submit"
-                                class="px-3 py-2 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                                class="shrink-0 px-3 py-2 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
                             Send
                         </button>
                     </div>
                     <p class="text-xs text-slate-500">They get a link to this list. No account needed to look.</p>
                 </form>
+
+                <template id="invite-row-template">
+                    <div class="flex items-center gap-2" data-invite-row>
+                        <input type="email" name="email[]"
+                               placeholder="friend@example.com"
+                               class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <button type="button" data-invite-remove aria-label="Remove this address"
+                                class="shrink-0 p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                </template>
+
+                <?php if ($invites): ?>
+                    <hr class="border-slate-200">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
+                            Invitations <span class="font-normal text-slate-400">(<?= count($invites) ?>)</span>
+                        </p>
+                        <ul class="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                            <?php foreach ($invites as $inv):
+                                $invEmail    = (string) $inv['email'];
+                                $opened      = !empty($inv['accepted_at']);
+                                $claimed     = (int) $inv['claimed_count'];
+                                $forwarded   = $opened
+                                    && !empty($inv['accepted_by_email'])
+                                    && strcasecmp((string) $inv['accepted_by_email'], $invEmail) !== 0;
+                                $when        = $opened ? $inv['accepted_at'] : $inv['created_at'];
+                            ?>
+                                <li class="py-2 flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="text-sm text-slate-700 truncate"><?= htmlspecialchars($invEmail, ENT_QUOTES, 'UTF-8') ?></p>
+                                        <p class="text-xs text-slate-400">
+                                            <?php if ($opened): ?>
+                                                Opened <?= htmlspecialchars(date('M j', strtotime((string) $when)), ENT_QUOTES, 'UTF-8') ?>
+                                                <?php if ($forwarded): ?>
+                                                    by <?= htmlspecialchars((string) $inv['accepted_by_email'], ENT_QUOTES, 'UTF-8') ?>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                Sent <?= htmlspecialchars(date('M j', strtotime((string) $when)), ENT_QUOTES, 'UTF-8') ?>
+                                            <?php endif; ?>
+                                            <?php if ($claimed > 0): ?>
+                                                · <?= $claimed ?> reserved
+                                            <?php endif; ?>
+                                        </p>
+                                    </div>
+                                    <span class="shrink-0 mt-0.5 px-2 py-0.5 text-xs font-semibold rounded-full <?= $opened
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-slate-100 text-slate-600' ?>">
+                                        <?= $opened ? 'opened' : 'sent' ?>
+                                    </span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+
                 <hr class="border-slate-200">
                 <form method="POST" action="<?= htmlspecialchars(url('wishlet.share', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="rotate">
@@ -441,6 +553,57 @@ $inviteNotice = [
             });
         });
     }
+    // Coming back from the invite form (?invite=sent|invalid|...) — reopen the
+    // modal so the result banner and the new row are visible without hunting for
+    // the share button.
+    if (document.querySelector('[data-invite-banner]')) {
+        sModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    // Invite rows: one field per address, "+ Add another" appends, × removes.
+    // Cap matches the server's (10 per send) so the UI never lets you queue work
+    // the handler will silently drop.
+    var inviteRows = document.getElementById('invite-rows');
+    var inviteAdd  = document.getElementById('invite-add');
+    var inviteTpl  = document.getElementById('invite-row-template');
+    var INVITE_MAX = 10;
+
+    function refreshInviteRows() {
+        if (!inviteRows) return;
+        var rows = inviteRows.querySelectorAll('[data-invite-row]');
+        rows.forEach(function (row) {
+            var btn = row.querySelector('[data-invite-remove]');
+            // The only remaining row keeps its × hidden but still occupies space,
+            // so the inputs stay aligned.
+            if (btn) btn.classList.toggle('invisible', rows.length === 1);
+        });
+        if (inviteAdd) {
+            inviteAdd.disabled = rows.length >= INVITE_MAX;
+        }
+    }
+
+    if (inviteRows && inviteAdd && inviteTpl) {
+        inviteAdd.addEventListener('click', function () {
+            if (inviteRows.querySelectorAll('[data-invite-row]').length >= INVITE_MAX) return;
+            var node = inviteTpl.content.firstElementChild.cloneNode(true);
+            inviteRows.appendChild(node);
+            var input = node.querySelector('input');
+            if (input) input.focus();
+            refreshInviteRows();
+        });
+
+        inviteRows.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-invite-remove]');
+            if (!btn) return;
+            if (inviteRows.querySelectorAll('[data-invite-row]').length <= 1) return;
+            btn.closest('[data-invite-row]').remove();
+            refreshInviteRows();
+        });
+
+        refreshInviteRows();
+    }
+
     function closeShareModal() {
         sModal.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');

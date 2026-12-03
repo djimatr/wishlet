@@ -30,4 +30,5 @@ return [
     'wishlet.share'  => ['POST',     '/wishlets/{id}/share',            'app/routes/wishlet_share.php',     'user'],
     'wishlet.invite' => ['POST',     '/wishlets/{id}/invite',           'app/routes/wishlet_invite.php',    'user'],
     'verify'         => ['GET',      '/verify',                         'app/routes/verify.php',        null],
+    'healthz'        => ['GET',      '/healthz',                        'app/routes/healthz.php',       null],
 ];

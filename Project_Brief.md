@@ -34,6 +34,10 @@ Elfster, with a bookmarklet-first workflow.
 - Public read-only view for guests; claims require login (atomic, race-safe,
   owner-blocked). Reserved items show claimer names to the owner.
 - Guests see "Gifts You're Giving" on their dashboard with View List + Undo.
+- Share modal invites by email — one field per address, "+ Add another" up to 10 per
+  send — and lists every invitation with its funnel state: `sent` → `opened` (with
+  the date), plus `N reserved` once they claim something. If an invitation was
+  forwarded, the opener's address is shown next to the date.
 - `?next=` return-to threading through login → register → verify.
 
 **Accounts**

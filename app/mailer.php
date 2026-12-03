@@ -23,7 +23,12 @@ if (!function_exists('send_mail')) {
                 error_log("send_mail: cannot create outbox {$dir}");
                 return false;
             }
-            $file = $dir . '/' . date('Ymd_His') . '_' . preg_replace('/[^a-z0-9]+/i', '_', $subject) . '.html';
+            // Timestamp alone is not unique: a batch of invitations goes out
+            // within the same second and shares a subject, so every write hit the
+            // same path and each overwrote the last — a batch of five looked like
+            // one email in the outbox. The random suffix keeps them distinct.
+            $slug = preg_replace('/[^a-z0-9]+/i', '_', $subject);
+            $file = $dir . '/' . date('Ymd_His') . '_' . bin2hex(random_bytes(3)) . '_' . $slug . '.html';
             $written = file_put_contents($file,
                 "<!-- To: {$to} ({$toName}) -->\n" .
                 "<!-- Subject: {$subject} -->\n" .
