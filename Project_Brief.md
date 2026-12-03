@@ -6,7 +6,7 @@ Secret Santa…), then share a group with guests who can view the list and
 reserve gifts — so nobody buys the same thing twice. Design inspiration:
 Elfster, with a bookmarklet-first workflow.
 
-## Current status (v0.7 — share & claim loop complete, Trash & Restore in place)
+## Current status (v0.8 — share/claim, Trash & Restore, Secret Santa complete)
 
 **Saving items**
 
@@ -42,6 +42,17 @@ Elfster, with a bookmarklet-first workflow.
   the date), plus `N reserved` once they claim something. If an invitation was
   forwarded, the opener's address is shown next to the date.
 - `?next=` return-to threading through login → register → verify.
+
+**Secret Santa**
+
+- Organizer page per group (`/wishlist/{id}/santa`) chooses mutual exclusions and
+  runs a constraint-aware draw: one continuous circle, no self-draw, no excluded
+  pair. Participants are the owner plus signed-in invitees who accepted.
+- Each giver gets only their own assignment, by email and on `/santa`, with a
+  link to the group's wish list and an "Email me again" button. The organizer
+  sees draw status (count and notified count) but never the full mapping.
+- Redraw replaces the whole assignment set and re-emails everyone; an impossible
+  exclusion set reports the problem and leaves the previous draw intact.
 
 **Accounts**
 
@@ -85,8 +96,9 @@ per-route handlers. No build step. MIT licensed.
    invitations.
 2. **Trash & Restore UI** — done: `/trash` page, CSRF-protected restore for items
    and groups, nav count badge. (Next up: Secret Santa draw engine.)
-3. Secret Santa draw engine (constraint-aware: exclusions, no self-draw,
-   circular assignment) — unblocked once email exists.
+3. **Secret Santa draw engine** — done: mutual exclusions, no self-draw, single
+   circular assignment, private notifications, and redraw. (Next up: production
+   hardening & deploy.)
 4. Production hardening & deploy: swap in the real affiliate IDs (deliberately
    deferred until the dev build is signed off), prune dev/test rows, ship the whole
    database as a dump (migrations are dev-time bookkeeping only), then clear the

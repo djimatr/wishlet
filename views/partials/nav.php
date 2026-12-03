@@ -6,6 +6,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $homeUrl = (appBasePath() !== '' ? appBasePath() . '/' : '/');
 $wishlistUrl = $base . '/wishlist';
 $trashUrl = $base . '/trash';
+$santaUrl = $base . '/santa';
 $logoutUrl = $base . '/logout';
 
 $displayName = htmlspecialchars((string) ($userName ?? ($_SESSION['first_name'] ?? 'Friend')), ENT_QUOTES, 'UTF-8');
@@ -90,6 +91,11 @@ $isHomeActive = !$isWishlistActive && !$isTrashActive;
                 </a>
               </li>
               <li class="border-t border-gray-100">
+                <a href="<?= $santaUrl ?>" class="block px-4 py-2 text-sm text-gray-700 hover:bg-green-50 hover:text-green-700">
+                  My Secret Santa
+                </a>
+              </li>
+              <li class="border-t border-gray-100">
                 <a href="<?= $logoutUrl ?>" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50">
                   Log Out
                 </a>
@@ -156,6 +162,9 @@ $isHomeActive = !$isWishlistActive && !$isTrashActive;
           </svg>
         </button>
         <div class="hidden pl-4 py-1 space-y-1 mobile-dropdown-content">
+          <a href="<?= $santaUrl ?>" class="block py-1.5 text-sm text-gray-700 hover:text-green-700 font-medium">
+            My Secret Santa
+          </a>
           <a href="<?= $logoutUrl ?>" class="block py-1.5 text-sm text-red-600 hover:text-red-700 font-medium">
             Log Out
           </a>

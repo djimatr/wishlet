@@ -1,0 +1,295 @@
+<?php
+// app/santa.php — Secret Santa participant discovery and the draw algorithm.
+//
+// The draw is deliberately a pure function: no PDO, no session, no mail. That is
+// what makes it possible to brute-force it in a CLI test without seeding a web
+// request. DB and email side effects live in the santa_* wrappers below.
+
+if (!function_exists('santa_owned_wishlet')) {
+    /** Group must be live and belong to the caller. */
+    function santa_owned_wishlet(PDO $pdo, int $wishletId, int $userId)
+    {
+        $stmt = $pdo->prepare(
+            'SELECT id, name, event_type FROM wishlets
+             WHERE id = ? AND user_id = ? AND deleted_at IS NULL
+             LIMIT 1'
+        );
+        $stmt->execute([$wishletId, $userId]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+}
+
+if (!function_exists('santa_flash')) {
+    function santa_flash(string $kind, string $message): void
+    {
+        $_SESSION['santa_flash'] = ['kind' => $kind, 'message' => $message];
+    }
+}
+
+if (!function_exists('santa_participants')) {
+    /** Owner + signed-in invitees who actually accepted. */
+    function santa_participants(PDO $pdo, int $wishletId, int $ownerId): array
+    {
+        $stmt = $pdo->prepare(
+            'SELECT u.id, u.first_name, u.last_name, u.email
+             FROM users u
+             WHERE u.id = ?
+             UNION
+             SELECT DISTINCT u.id, u.first_name, u.last_name, u.email
+             FROM wishlet_invites i
+             JOIN users u ON u.id = i.invited_user_id
+             WHERE i.wishlet_id = ? AND i.status = \'accepted\' AND i.invited_user_id IS NOT NULL
+             ORDER BY id ASC'
+        );
+        $stmt->execute([$ownerId, $wishletId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+
+if (!function_exists('santa_exclusions')) {
+    /** giver id => [excluded ids]. Stored both ways; mirrored on save. */
+    function santa_exclusions(PDO $pdo, int $wishletId): array
+    {
+        $stmt = $pdo->prepare('SELECT user_id, excluded_user_id FROM santa_exclusions WHERE wishlet_id = ?');
+        $stmt->execute([$wishletId]);
+        $map = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $map[(int) $row['user_id']][(int) $row['excluded_user_id']] = true;
+        }
+        return $map;
+    }
+}
+
+if (!function_exists('santa_name')) {
+    /** "Alex B" — enough to identify someone without printing a whole address. */
+    function santa_name(array $user): string
+    {
+        $first = trim((string) ($user['first_name'] ?? ''));
+        $last  = trim((string) ($user['last_name'] ?? ''));
+        return $first === '' ? 'Someone' : $first . ($last !== '' ? ' ' . mb_substr($last, 0, 1) . '.' : '');
+    }
+}
+
+if (!function_exists('santa_draw')) {
+    /**
+     * Return giver id => receiver id forming ONE cycle, no self-draw, and no
+     * giver assigned to an excluded receiver.
+     *
+     * @throws RuntimeException when constraints have no solution.
+     */
+    function santa_draw(array $participants, array $exclusions): array
+    {
+        $ids = [];
+        foreach ($participants as $p) {
+            $ids[(int) (is_array($p) ? $p['id'] : $p)] = true;
+        }
+        $ids = array_keys($ids);
+        $n   = count($ids);
+
+        if ($n < 2) {
+            throw new RuntimeException('A draw needs at least two participants.');
+        }
+
+        $allowed = array_flip($ids);
+        $blocked = [];
+        foreach ($ids as $id) {
+            $blocked[$id] = [$id => true];           // no self-draw, always
+            // The map is [excludedId => true], so iterate KEYS, not values.
+            foreach (array_keys($exclusions[$id] ?? []) as $other) {
+                $other = (int) $other;
+                if (isset($allowed[$other])) {
+                    $blocked[$id][$other] = true;
+                }
+            }
+        }
+
+        // Cheap path: any shuffled ordering read as a ring is already a single
+        // cycle with no self-draw, so only the exclusions need checking.
+        for ($attempt = 0; $attempt < 3000; $attempt++) {
+            $ring = $ids;
+            shuffle($ring);
+            $next = [];
+            for ($i = 0; $i < $n; $i++) {
+                $giver    = $ring[$i];
+                $receiver = $ring[($i + 1) % $n];
+                if (isset($blocked[$giver][$receiver])) {
+                    continue 2; // try the next shuffle
+                }
+                $next[$giver] = $receiver;
+            }
+            return $next;
+        }
+
+        // Hard cases: backtracking with premature-cycle pruning. The random-ring
+        // pass above handles almost every real group, so this rarely runs.
+        for ($attempt = 0; $attempt < 120; $attempt++) {
+            $givers = $ids;
+            shuffle($givers);
+            $next = [];
+            $used = [];
+            if (santa_backtrack($givers, 0, $ids, $blocked, $next, $used, $n)) {
+                return $next;
+            }
+        }
+
+        throw new RuntimeException('No valid circular draw — loosen the exclusions.');
+    }
+}
+
+if (!function_exists('santa_backtrack')) {
+    function santa_backtrack(array $givers, int $index, array $ids, array $blocked, array &$next, array &$used, int $n): bool
+    {
+        if ($index === count($givers)) {
+            $start = $ids[0];
+            $cur   = $start;
+            $seen  = [];
+            for ($i = 0; $i < $n; $i++) {
+                if (isset($seen[$cur]) || !isset($next[$cur])) {
+                    return false;
+                }
+                $seen[$cur] = true;
+                $cur = $next[$cur];
+            }
+            return $cur === $start && count($seen) === $n;
+        }
+
+        $giver = $givers[$index];
+        $receivers = $ids;
+        shuffle($receivers);
+
+        foreach ($receivers as $receiver) {
+            if (isset($blocked[$giver][$receiver]) || isset($used[$receiver])) {
+                continue;
+            }
+
+            // Would this edge close a cycle before everyone has been assigned?
+            $cur   = $receiver;
+            $steps = 0;
+            while (isset($next[$cur])) {
+                $cur = $next[$cur];
+                $steps++;
+                if ($cur === $giver) {
+                    continue 2;
+                }
+                if ($steps > $n) {
+                    break;
+                }
+            }
+
+            $next[$giver]  = $receiver;
+            $used[$receiver] = true;
+            if (santa_backtrack($givers, $index + 1, $ids, $blocked, $next, $used, $n)) {
+                return true;
+            }
+            unset($next[$giver], $used[$receiver]);
+        }
+
+        return false;
+    }
+}
+
+if (!function_exists('santa_save_draw')) {
+    /** Replace any previous draw for this group. */
+    function santa_save_draw(PDO $pdo, int $wishletId, array $mapping): void
+    {
+        $pdo->prepare('DELETE FROM santa_assignments WHERE wishlet_id = ?')->execute([$wishletId]);
+        $ins = $pdo->prepare(
+            'INSERT INTO santa_assignments
+                (wishlet_id, giver_user_id, receiver_user_id, drawn_at)
+             VALUES (?, ?, ?, NOW())'
+        );
+        foreach ($mapping as $giver => $receiver) {
+            $ins->execute([$wishletId, (int) $giver, (int) $receiver]);
+        }
+    }
+}
+
+if (!function_exists('santa_assignment_sql')) {
+    function santa_assignment_sql(): string
+    {
+        return 'SELECT a.id, a.giver_user_id, a.drawn_at, a.notified_at,
+                       g.email, g.first_name AS giver_name,
+                       r.first_name AS receiver_first, r.last_name AS receiver_last,
+                       w.name AS list_name, link.token
+                FROM santa_assignments a
+                JOIN users g ON g.id = a.giver_user_id
+                JOIN users r ON r.id = a.receiver_user_id
+                JOIN wishlets w ON w.id = a.wishlet_id
+                LEFT JOIN (
+                    SELECT wishlet_id, token FROM wishlet_invites
+                    WHERE email IS NULL AND status IN (\'pending\', \'accepted\')
+                    GROUP BY wishlet_id
+                ) link ON link.wishlet_id = w.id';
+    }
+}
+
+if (!function_exists('santa_email_assignment')) {
+    /** One email. Returns false if the mail layer could not write/send it. */
+    function santa_email_assignment(array $row): bool
+    {
+        $receiver = santa_name(['first_name' => $row['receiver_first'], 'last_name' => $row['receiver_last']]);
+        $listName = (string) $row['list_name'];
+        $body = '<p style="font-family:sans-serif">Your Secret Santa draw for <strong>'
+            . htmlspecialchars($listName, ENT_QUOTES, 'UTF-8') . '</strong> is ready.</p>'
+            . '<p style="font-family:sans-serif;font-size:18px">You are buying for <strong>'
+            . htmlspecialchars($receiver, ENT_QUOTES, 'UTF-8') . '</strong>.</p>';
+
+        if (!empty($row['token'])) {
+            $link = absoluteUrl(url('shared.view', ['token' => $row['token']]));
+            $body .= '<p style="font-family:sans-serif"><a href="'
+                . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '">View the wish list</a></p>';
+        }
+        $body .= '<p style="font-family:sans-serif;color:#64748b;font-size:13px">'
+            . 'Only you can see this assignment. Keep it a surprise.</p>';
+
+        return send_mail(
+            (string) $row['email'],
+            (string) $row['giver_name'],
+            'Your Secret Santa assignment for "' . $listName . '"',
+            $body
+        );
+    }
+}
+
+if (!function_exists('santa_notify')) {
+    /** Email every giver. Failed sends keep notified_at NULL so they can be retried. */
+    function santa_notify(PDO $pdo, int $wishletId): array
+    {
+        $stmt = $pdo->prepare(santa_assignment_sql() . ' WHERE a.wishlet_id = ?');
+        $stmt->execute([$wishletId]);
+
+        $sent = 0;
+        $failed = 0;
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (santa_email_assignment($row)) {
+                $pdo->prepare('UPDATE santa_assignments SET notified_at = NOW() WHERE id = ?')
+                    ->execute([(int) $row['id']]);
+                $sent++;
+            } else {
+                $failed++;
+            }
+        }
+
+        return ['sent' => $sent, 'failed' => $failed];
+    }
+}
+
+if (!function_exists('santa_notify_one')) {
+    /** Resend one assignment to its giver. */
+    function santa_notify_one(PDO $pdo, int $assignmentId): bool
+    {
+        $stmt = $pdo->prepare(santa_assignment_sql() . ' WHERE a.id = ?');
+        $stmt->execute([$assignmentId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row === false) {
+            return false;
+        }
+
+        if (!santa_email_assignment($row)) {
+            return false;
+        }
+        $pdo->prepare('UPDATE santa_assignments SET notified_at = NOW() WHERE id = ?')
+            ->execute([$assignmentId]);
+        return true;
+    }
+}

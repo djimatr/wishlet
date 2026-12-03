@@ -105,6 +105,10 @@ if (is_array($inviteFlash)) {
                           d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
             </button>
+            <a href="<?= htmlspecialchars(url('santa.view', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>"
+               class="bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold px-3 py-2 rounded-xl border border-purple-200 shadow-sm text-sm transition">
+                Secret Santa
+            </a>
             <!-- NEW: Share button -->
             <button type="button" id="share-open"
                     class="p-2 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 border border-slate-200 transition"

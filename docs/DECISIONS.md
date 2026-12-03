@@ -73,6 +73,14 @@ relax this to "any path starting with /".
 → double-reserve races get 409. Owners cannot claim on their own lists.
 
 Claims bind to real user IDs; anonymous writes are refused.
+- **Secret Santa:** participants are the owner plus invitees with a signed-in
+  accepted invite (`invited_user_id IS NOT NULL`). Exclusions are mutual — the UI
+  ticks one pair, the handler writes both directions — and the draw is a single
+  cycle (`santa_draw()` returns a permutation whose one loop covers everyone).
+  Assignments are private: organizer sees counts only; each giver gets an email
+  and a `/santa` page showing just their own recipient. Redraw deletes and replaces
+  the whole draw, then re-emails everyone. An impossible constraint set flashes an
+  error and leaves the previous draw untouched.
 - **Restores:** only soft-deleted rows owned by the caller are restorable; a
   replay against a live row or someone else's row is **404**, not a silent 200.
   An item whose group was also deleted returns to Unassigned rather than into an
@@ -81,7 +89,7 @@ Claims bind to real user IDs; anonymous writes are refused.
   Each restore redirects to `/trash` with a one-shot session flash.
 - **CSRF:** one shared token (`csrf_token()` in `helpers.php`) for every
   state-changing route — `csrf_field()` in forms, `hx-headers` on `<body>` for
-  bare HTMX buttons, `csrf_verify()` in all 12 POST handlers. Replaced the earlier
+  bare HTMX buttons, `csrf_verify()` in all 15 POST handlers. Replaced the earlier
   per-feature `claim_csrf`/`qs_csrf` tokens, which covered 2 of 9 routes.
   Failure is **419**, set via `header()` — `http_response_code(419)` silently
   returns false because 419 is not in PHP's status list.
