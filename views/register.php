@@ -50,21 +50,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, password_hash, verification_token) VALUES (?, ?, ?, ?, ?)");
         $stmt->execute([$firstName, $lastName, $email, $passwordHash, $token]);
 
+        // Verification email — carries ?next= so the shared-list thread survives
+        $verifyUrl = absoluteUrl(
+            url('verify') . '?token=' . $token
+            . ($next !== '' ? '&next=' . urlencode($next) : '')
+        );
+
+        $mailSent = send_mail(
+            $email,
+            $firstName,
+            'Confirm your Wishlet account',
+            '<p style="font-family:sans-serif">Hi ' . htmlspecialchars($firstName, ENT_QUOTES, 'UTF-8') . ',</p>'
+            . '<p style="font-family:sans-serif">Confirm your email address to activate your Wishlet account:</p>'
+            . '<p style="font-family:sans-serif"><a href="' . htmlspecialchars($verifyUrl, ENT_QUOTES, 'UTF-8') . '">Confirm my email</a></p>'
+            . '<p style="font-family:sans-serif;color:#64748b;font-size:13px">If you did not sign up, you can ignore this message.</p>'
+        );
+
         // Return success HTML fragment to HTMX target
         echo '<div class="p-6 bg-green-50 border border-green-200 rounded-xl text-center">
                 <h3 class="text-lg font-bold text-green-800 mb-2">✓ Registration Successful!</h3>
                 <p class="text-green-700 text-sm">We\'ve sent a confirmation link to <strong>' . htmlspecialchars($email) . '</strong>. Please check your inbox to activate your account.</p>';
 
-        // ★ (3) Dev verify link now carries ?next= so the shared-list thread
-        // ★ survives verification (used by the verify page's Go-to-Login button)
-        if (($_SERVER['HTTP_HOST'] ?? '') === 'wishlet.test' || ($_SERVER['HTTP_HOST'] ?? '') === 'localhost') {
-            echo '<p class="text-xs text-slate-500 mt-3 break-all">Dev shortcut — verify link: '
-                . '<a class="text-blue-600 underline" href="'
-                . htmlspecialchars(
-                    url('verify') . '?token=' . $token
-                    . ($next !== '' ? '&next=' . urlencode($next) : '')
-                  )
-                . '">verify this account</a></p>';
+        // Dev hint WITHOUT the token: the link lives in the outbox file, not in
+        // the HTTP response. Keyed on the mail driver, not on HTTP_HOST — Host is
+        // attacker-controlled, and the old block handed out a live token.
+        if (mail_driver() === 'log') {
+            echo '<p class="text-xs text-slate-500 mt-3">Dev: mail driver is <code>log</code> — '
+                . 'the verification email was written to <code>storage/mail_outbox/</code>.</p>';
+        }
+
+        if (!$mailSent) {
+            echo '<p class="text-xs text-amber-600 mt-3">We could not send that email. '
+                . 'Try logging in — you can request a new link from there.</p>';
         }
 
         echo '</div>';

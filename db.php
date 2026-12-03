@@ -10,11 +10,14 @@ Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
 // Lives here because this is the one file every entry point (web + CLI) loads.
 date_default_timezone_set($_ENV['APP_TZ'] ?? 'America/New_York');
 
-$host = '127.0.0.1';
-$db   = 'wishlet';
-$user = 'wishlet';
-$pass = $_ENV['DB_PASS'];
-$port = '3306';
+// Connection settings come from .env, with the XAMPP dev values as defaults so
+// nothing changes locally. A Linux box rarely has host/user/name identical to
+// this machine, and a hardcoded 'wishlet' user is the first thing to break.
+$host    = $_ENV['DB_HOST'] ?? '127.0.0.1';
+$db      = $_ENV['DB_NAME'] ?? 'wishlet';
+$user    = $_ENV['DB_USER'] ?? 'wishlet';
+$pass    = $_ENV['DB_PASS'] ?? '';
+$port    = $_ENV['DB_PORT'] ?? '3306';
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;port=$port;charset=$charset";

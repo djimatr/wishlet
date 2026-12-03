@@ -60,7 +60,6 @@ if ($shareToken === false) {
     $insToken->execute([$wishletId, $shareToken]);
 }
 
-$scheme  = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-$shareUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . appBasePath() . '/w/' . $shareToken;
+$shareUrl = absoluteUrl(appBasePath() . '/w/' . $shareToken);
 
 require view('wishlet_view.php');

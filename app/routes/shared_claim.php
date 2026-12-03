@@ -86,8 +86,7 @@ if ($action === 'claim' && $upd->rowCount() > 0) {
         $itemName = (string) $itemStmt->fetchColumn();
 
         $guestName = $_SESSION['first_name'] ?? 'A guest';
-        $scheme    = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-        $listUrl   = $scheme . '://' . $_SERVER['HTTP_HOST'] . appBasePath() . url('wishlet.view', ['id' => $wishlet['id']]);
+        $listUrl   = absoluteUrl(url('wishlet.view', ['id' => $wishlet['id']]));
 
         send_mail(
             $owner['email'],

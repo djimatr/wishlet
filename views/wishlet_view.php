@@ -12,6 +12,14 @@ $eventLabel  = htmlspecialchars($eventLabel, ENT_QUOTES, 'UTF-8');
 $dateLabel   = !empty($wishlet['event_date'])
     ? date('M j, Y', strtotime($wishlet['event_date']))
     : '';
+
+// Invitation result banner (the invite form is a plain POST → redirect → GET)
+$inviteNotice = [
+    'sent'     => ['bg-emerald-50 border-emerald-200 text-emerald-800', 'Invitation sent.'],
+    'invalid'  => ['bg-amber-50 border-amber-200 text-amber-800',      'That doesn\'t look like an email address.'],
+    'self'     => ['bg-amber-50 border-amber-200 text-amber-800',      'You already have this list — invite someone else.'],
+    'mailfail' => ['bg-red-50 border-red-200 text-red-800',            'The invitation was created but the email could not be sent.'],
+][$_GET['invite'] ?? ''] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -26,6 +34,13 @@ $dateLabel   = !empty($wishlet['event_date'])
 <?php include __DIR__ . '/partials/nav.php'; ?>
 
 <main class="max-w-3xl mx-auto px-4 py-8">
+
+    <?php if ($inviteNotice): ?>
+        <div class="mb-5 px-4 py-3 rounded-xl border text-sm <?= $inviteNotice[0] ?>">
+            <?= htmlspecialchars($inviteNotice[1], ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
 
     <!-- Header -->
     <div class="flex items-center justify-between gap-4 mb-6">
@@ -322,6 +337,24 @@ $dateLabel   = !empty($wishlet['event_date'])
                         Copy
                     </button>
                 </div>
+                <hr class="border-slate-200">
+                <form method="POST" action="<?= htmlspecialchars(url('wishlet.invite', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>"
+                      class="space-y-2">
+                    <label for="invite-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        Invite by email
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input type="email" id="invite-email" name="email" required
+                               placeholder="friend@example.com"
+                               class="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <button type="submit"
+                                class="px-3 py-2 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                            Send
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-500">They get a link to this list. No account needed to look.</p>
+                </form>
+                <hr class="border-slate-200">
                 <form method="POST" action="<?= htmlspecialchars(url('wishlet.share', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="rotate">
                     <button type="submit"

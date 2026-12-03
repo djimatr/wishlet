@@ -3,6 +3,14 @@
 
 $token = trim((string) ($_GET['token'] ?? ''));
 
+// Return-to thread: the verification email carries ?next=/w/{token}, and this
+// page must hand it to login or the shared-list thread dies here. Same strict
+// shape as login/register — never widen this to "anything starting with /".
+$next = (string) ($_GET['next'] ?? '');
+if (!preg_match('#^/w/[a-f0-9]{32}$#', $next)) {
+    $next = '';
+}
+
 // Look up the unverified account by token
 $stmt = $pdo->prepare(
     'SELECT id, first_name FROM users
@@ -33,7 +41,7 @@ $user = $stmt->fetch(PDO::FETCH_ASSOC);
                 Thanks, <?= htmlspecialchars((string) $user['first_name'], ENT_QUOTES, 'UTF-8') ?> —
                 your account is now active. You can log in and start wishleting.
             </p>
-            <a href="<?= htmlspecialchars(url('login'), ENT_QUOTES, 'UTF-8') ?>"
+            <a href="<?= htmlspecialchars(url('login') . ($next !== '' ? '?next=' . urlencode($next) : ''), ENT_QUOTES, 'UTF-8') ?>"
                class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition">
                 Go to Login
             </a>

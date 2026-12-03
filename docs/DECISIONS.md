@@ -42,6 +42,26 @@ Grep check: `grep -n "FROM wishlist_items\|FROM wishlets" app/routes/*.php`
 **Group deletion invariant:** a group can only be deleted if its live items are
 relocated first (to another owned group via `move_to`, or to Unassigned via empty
 `move_to`). No orphans, ever. Items are never deleted with their group.
+## Schema changes
+The schema lives in the database, but changes now ship as files:
+`migrations/NNN_description.sql`, applied in filename order by
+`php bin/migrate.php` (state in `schema_migrations`). Why files: the accepted_at
+column existed only in one developer's DB for a while — invisible to anyone reading
+the repo, and easy to forget when setting up a second machine.
+**This is dev-time bookkeeping, not a deploy mechanism.** Launch ships the whole
+database as a dump, which carries `schema_migrations` with every file already
+recorded — so production never replays history and `--baseline` should not be needed.
+DDL needs rights the app user deliberately lacks — the runner reads
+MIGRATE_DB_USER / MIGRATE_DB_PASS from .env (root on XAMPP).
+- `--status` lists applied vs pending; `--baseline` marks existing files applied
+WITHOUT running them (escape hatch for a DB that predates the system, or one whose
+change was applied by hand).
+- Not transactional, on purpose: MySQL commits DDL implicitly, so a transaction
+would only look safe. Each file is recorded after it succeeds; a failure stops the
+run and leaves earlier files applied.
+- The runner is CLI-only and answers 404 over HTTP, because it sits under the webroot.
+- `migrations/` and `bin/` each carry a deny-all `.htaccess`. The root rewrite passes
+real files straight through, so without it the .sql files were readable over HTTP.
 ## Security patterns
 - **Ownership:** `user_id` in the WHERE clause of every read/write, including
 ownership checks on *target* groups (assign/update/delete destinations) —
@@ -80,22 +100,52 @@ over HTTP needs the `execCommand` fallback in the share-modal copy button.
 sendmail stub; Mercury is local-only). Don't fight it.
 - **Prod:** Linux host, PHPMailer over the HOST'S SMTP relay (not Gmail —
 avoids app passwords and rate limits).
-- **Email architecture (implemented next):** `app/mail_config.php` driver switch —
+- **Linux test box (first deploy is a test, not a launch):** four things bite, in
+this order — `vendor/` is gitignored, so `composer install` first or every request
+dies on autoload; `.env` must exist (DB_* now read from it, with XAMPP values as
+defaults); Apache needs `AllowOverride All` + mod_rewrite or every route 404s; and
+`storage/mail_outbox/` must be writable by the web user. The log driver now returns
+false when it cannot write, instead of claiming success — trust the return value.
+- **Email architecture (built, all three wired):** `app/mail_config.php` driver switch —
 `log` on dev (writes rendered emails to `storage/mail_outbox/` as HTML files,
 gitignored) / `smtp` on prod. One `send_mail()` API in `app/mailer.php`,
-identical call sites in both environments. Three emails: invitation (Share
-modal), verification (replaces dev-verify shortcut), claim notification to owner.
+identical call sites in both environments. Wired: verification, claim
+notification, invitation (Share modal → `wishlet_invite.php`).
+- **Acceptance means "a signed-in human opened it":** an emailed invite (`email` set)
+flips to `accepted` + `invited_user_id` + `accepted_at` on the first view by ANY
+signed-in account. The invited address is deliberately NOT compared — pending
+already grants full access, so matching bought no security and only stranded guests
+who registered under a different address. Anonymous views never count: mail scanners
+fetch every URL in a message and would fake the whole funnel in seconds. Public
+share-link rows (`email IS NULL`) are never marked — they belong to the group, not a
+person. Re-inviting the same address reuses the live token.
+- **Absolute links come from `absoluteUrl()`** (`app/helpers.php`) — the one place
+that derives scheme + host; `url()` already carries the base path. Three handlers
+used to each recompute `$scheme` and one never defined it, shipping
+`://wishlet.test/...` in a live email. Caught by reading the dev outbox.
+- **Claim notification fires on claim only:** the notify block tests
+`$action === 'claim' && rowCount() > 0` — an unclaim frees the gift, so mailing
+the owner "X reserved Y" would be a lie.
+- **Verification replaced the dev shortcut:** the old block printed a live token
+into the HTTP response for any Host looking like `wishlet.test` — Host is
+attacker-controlled, so that was a leak, not a convenience. The dev hint is now
+keyed on `mail_driver() === 'log'` and names the outbox, never the token.
 ## Hygiene backlog (small, do before launch)
-- [ ] Delete stale ` copy` files: `index copy.php`, `app/quick_save copy.php`,
-`views/home copy.php`, `views/partials/nav copy.php`
-- [ ] Remove the dev-verify-link block from `views/register.php` (or gate on APP_ENV)
-- [ ] Remove any temporary `display_errors` line from `index.php`
-- [ ] VERIFY: UNIQUE index on `users.email` applied (duplicate-registration race;
-handler catches PDO 23000 with the friendly message)
-- [ ] VERIFY: `users.is_tiny_verified` ghost column dropped (nothing reads it)
+- [x] Delete stale ` copy` files: `index copy.php`, `app/quick_save copy.php`,
+`views/home copy.php`, `views/partials/nav copy.php` (`.gitignore` now has `* copy.php`)
+- [x] Remove the dev-verify-link block from `views/register.php` (replaced by a
+driver-keyed hint that names the outbox, not the token)
+- [x] Remove any temporary `display_errors` line from `index.php`
+- [x] VERIFY: UNIQUE index on `users.email` — present (duplicated: `email` +
+`uq_users_email`; drop the auto-named one next schema touch)
+- [x] VERIFY: `users.is_tiny_verified` ghost column — already dropped
 - [ ] Rotate `yourtag-20` to the real affiliate tag; fill in eBay campaign ID
-(currently a placeholder that gets appended to real eBay URLs)
-- [ ] `storage/` in .gitignore
+(currently a placeholder that gets appended to real eBay URLs) — deliberately
+deferred until the dev build is signed off, not forgotten
+- [x] `storage/` in .gitignore
 - [ ] Legacy scaffold files to review/remove: `capture.php`, `catalog.php`,
 `product.php`, `landwind.html`; the legacy `wishlist`/`products` tables
 - [ ] Repo → private before production launch
+- [ ] Before the launch DB dump: delete dev/test rows (the `TEST`/`TEST2` wishlets,
+`contact*@foxlenscreative.com` accounts, sample items) — otherwise prod ships with
+throwaway accounts whose passwords were typed into a dev box

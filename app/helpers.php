@@ -55,6 +55,24 @@ if (!function_exists('url')) {
         }
 }
 
+if (!function_exists('absoluteUrl')) {
+    /**
+     * Absolute URL for links that leave the app (emails, share links).
+     * Pass whatever url() returned — the base path is already in it.
+     *
+     * This lives here, once, because three handlers each re-deriving
+     * $scheme is exactly how shared_claim.php shipped "://wishlet.test/..."
+     * in a real email: the variable was simply never defined there.
+     */
+    function absoluteUrl(string $path): string
+    {
+        $https  = $_SERVER['HTTPS'] ?? '';
+        $scheme = ($https !== '' && $https !== 'off') ? 'https' : 'http';
+
+        return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $path;
+    }
+}
+
 if (!function_exists('affiliate_host_matches')) {
     /**
      * True when $host is $domain itself or a subdomain of it.

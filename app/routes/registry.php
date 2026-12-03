@@ -25,9 +25,9 @@ return [
     'register'       => ['GET|POST', '/register',                       'app/routes/register.php',          'guest'],
     'logout'         => ['GET|POST', '/logout',                         'app/routes/logout.php',            'user'],
     'test-nav'       => ['GET',      '/test-nav',                       'app/routes/test_nav.php',          'user'],
-    'share.manage'   => ['POST',     '/wishlets/{id}/share',            'app/routes/wishlet_share.php',     'user'],
     'shared.view'    => ['GET',      '/w/{token:[a-f0-9]+}',            'app/routes/shared_view.php',       null],
     'shared.claim'   => ['POST',     '/w/{token:[a-f0-9]+}/claim/{id}', 'app/routes/shared_claim.php',      null],
     'wishlet.share'  => ['POST',     '/wishlets/{id}/share',            'app/routes/wishlet_share.php',     'user'],
+    'wishlet.invite' => ['POST',     '/wishlets/{id}/invite',           'app/routes/wishlet_invite.php',    'user'],
     'verify'         => ['GET',      '/verify',                         'app/routes/verify.php',        null],
 ];

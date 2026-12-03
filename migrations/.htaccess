@@ -1,0 +1,3 @@
+# Schema files are not web content. The root .htaccess serves real files
+# directly, so without this the .sql files are readable over HTTP.
+Require all denied

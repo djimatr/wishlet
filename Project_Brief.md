@@ -45,9 +45,12 @@ Elfster, with a bookmarklet-first workflow.
 
 - `app/mail_config.php` driver switch: `log` on dev (HTML files into
   `storage/mail_outbox/`), `smtp` on prod via the host's relay (`MAIL_HOST`).
-- Single `send_mail()` API in `app/mailer.php`. Wired: claim notification.
-  Not yet wired: invitation, verification — so `views/register.php` still renders
-  a dev verify link, gated on `HTTP_HOST` (must become env-based before launch).
+- Single `send_mail()` API in `app/mailer.php`. All three wired: verification
+  (register → email → `/verify`, `?next=` carried through to login), claim
+  notification, and invitations from the Share modal. An invite flips to
+  `accepted` (with `accepted_at`) on the first signed-in view — any account, not
+  just the invited address; anonymous views and public links never count, which
+  keeps mail scanners from faking the funnel.
 
 ## Tech stack
 
@@ -64,20 +67,22 @@ per-route handlers. No build step. MIT licensed.
 - `app/affiliate_config.php` — per-store affiliate rules
 - `app/middleware.php` — `requireAuth()` / `requireGuest()`
 - `db.php` — PDO factory (env-based credentials)
+- `migrations/*.sql` — schema changes, applied by `php bin/migrate.php`
+- `bin/migrate.php` — migration runner (`--status`, `--baseline`; CLI only)
 - `views/` — page views + `partials/`
 - `docs/DECISIONS.md` — conventions & rationale (READ THIS before changing architecture)
 
 ## Roadmap
 
-1. **Email layer** (in progress): PHPMailer + driver switch are in and the claim
-   notification sends; still to wire — invitation (Share modal) and verification,
-   then retire the dev verify shortcut.
+1. **Email layer** — done: driver switch, verification, claim notification,
+   invitations. (Next up: Trash & Restore.)
 2. Trash & Restore UI over the soft-delete data.
 3. Secret Santa draw engine (constraint-aware: exclusions, no self-draw,
    circular assignment) — unblocked once email exists.
 4. Production hardening & deploy: swap in the real affiliate IDs (deliberately
-   deferred until the dev build is signed off), then clear the Hygiene backlog
-   in DECISIONS.md.
+   deferred until the dev build is signed off), prune dev/test rows, ship the whole
+   database as a dump (migrations are dev-time bookkeeping only), then clear the
+   Hygiene backlog in DECISIONS.md.
 
 ## Environments
 

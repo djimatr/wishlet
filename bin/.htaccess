@@ -1,0 +1,3 @@
+# CLI tooling, not web content. migrate.php already refuses non-CLI SAPIs;
+# this stops any future file dropped here from being served.
+Require all denied
