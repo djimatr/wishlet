@@ -1,6 +1,5 @@
 node_modules/
 vendor/
+storage/mail_outbox/
 .env
 *.copy.php
-* copy.php
-storage/
