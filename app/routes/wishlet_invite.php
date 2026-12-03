@@ -5,6 +5,8 @@
 // an email set, which is what distinguishes it from the group's public share
 // link (email IS NULL) — see wishlet_share.php for the rotate side of that.
 
+csrf_verify();
+
 $wishletId = (int) ($routeParams['id'] ?? 0);
 $userId    = (int) $_SESSION['user_id'];
 

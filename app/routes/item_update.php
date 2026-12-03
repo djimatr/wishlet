@@ -1,6 +1,8 @@
 <?php
 // app/routes/item_update.php — POST /wishlist-items/{id}/update
 
+csrf_verify();
+
 $itemId = (int) $routeParams['id'];
 $userId = (int) $_SESSION['user_id'];
 

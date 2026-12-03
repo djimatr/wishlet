@@ -1,6 +1,8 @@
 <?php
 // app/routes/item_assign.php — POST /wishlist-items/{id}/assign
 
+csrf_verify();
+
 $userId = (int) $_SESSION['user_id'];
 $itemId = (int) $routeParams['id'];
 $rawTargetWishletId = trim((string) ($_POST['wishlet_id'] ?? ''));

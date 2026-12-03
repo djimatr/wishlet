@@ -73,8 +73,15 @@ relax this to "any path starting with /".
 → double-reserve races get 409. Owners cannot claim on their own lists.
 
 Claims bind to real user IDs; anonymous writes are refused.
-- **CSRF:** `claim_csrf` session token for claim/unclaim forms; `qs_csrf` for
-quick-save. Scoped per feature, hash_equals-verified.
+- **CSRF:** one shared token (`csrf_token()` in `helpers.php`) for every
+  state-changing route — `csrf_field()` in forms, `hx-headers` on `<body>` for
+  bare HTMX buttons, `csrf_verify()` in all 10 POST handlers. Replaced the earlier
+  per-feature `claim_csrf`/`qs_csrf` tokens, which covered 2 of 9 routes.
+  Failure is **419**, set via `header()` — `http_response_code(419)` silently
+  returns false because 419 is not in PHP's status list.
+- **Session cookie:** `HttpOnly` + `SameSite=Lax`, `Secure` only when the request
+  is already HTTPS so local HTTP dev keeps working. Set before `session_start()`
+  because the flags can only be applied at cookie-send time.
 - **Modal injection safety:** dynamic content goes via `data-*` attributes +
 `textContent` (never innerHTML). Item names are HTML-escaped with ENT_QUOTES
 at the top of every loop.

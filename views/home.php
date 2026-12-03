@@ -67,7 +67,8 @@ $addItemUrl = $base . '/add-item';
     <link href="<?= $base ?>/output.css" rel="stylesheet">
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 antialiased">
+<body class="bg-slate-50 min-h-screen text-slate-800 antialiased"
+      hx-headers='<?= json_encode(['X-CSRF-Token' => csrf_token()], JSON_HEX_APOS | JSON_HEX_TAG) ?>'>
 
     <!-- Navigation Bar -->
     <?php include __DIR__ . '/partials/nav.php'; ?>
@@ -115,6 +116,7 @@ $addItemUrl = $base . '/add-item';
       hx-swap="outerHTML"
       hx-on::after-request="if (event.detail.successful) this.reset();"
       class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+    <?= csrf_field() ?>
     <div class="flex items-center justify-between">
         <h2 class="text-base font-bold text-slate-900">New Wishlet Group</h2>
         <span class="text-xs text-slate-500">Birthday, Wedding, Secret Santa &amp; more</span>
@@ -223,7 +225,7 @@ $addItemUrl = $base . '/add-item';
                         <?php endif; ?>
                         <form method="POST" action="<?= htmlspecialchars(url('shared.claim', ['token' => $r['share_token'], 'id' => $r['id']]), ENT_QUOTES, 'UTF-8') ?>"
                               onsubmit="return confirm('Undo your reservation for &quot;<?= $rName ?>&quot;?');">
-                            <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['claim_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="csrf" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="action" value="unclaim">
                             <button type="submit"
                                     class="text-xs font-semibold text-slate-500 hover:text-red-600 hover:underline">
@@ -251,6 +253,7 @@ $addItemUrl = $base . '/add-item';
                       hx-swap="afterbegin"
                       hx-on::after-request="if (event.detail.successful) this.reset();"
                       class="space-y-4">
+                    <?= csrf_field() ?>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Item Name</label>
                         <input type="text"

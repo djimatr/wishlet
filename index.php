@@ -2,6 +2,18 @@
 // index.php — front controller. All routes live in app/routes.php.
 
 require_once __DIR__ . '/db.php';
+
+// Cookie flags must be set before the session starts, or PHP sends a bare cookie
+// and the browser picks the security level for us. HttpOnly keeps XSS from reading
+// the session; Lax stops cross-site POSTs from carrying it; Secure only when the
+// request is already HTTPS so local HTTP dev still works.
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+]);
 session_start();
 require_once __DIR__ . '/app/middleware.php';
 require_once __DIR__ . '/app/helpers.php';

@@ -11,7 +11,8 @@ $userWishlets = $userWishlets ?? [];
     <title>Unassigned Items - Wishlet</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-slate-50 text-slate-900 min-h-screen"
+      hx-headers='<?= json_encode(['X-CSRF-Token' => csrf_token()], JSON_HEX_APOS | JSON_HEX_TAG) ?>'>
     <main class="max-w-3xl mx-auto px-4 py-8">
         <div class="flex items-center justify-between gap-4 mb-6">
             <div>
@@ -62,6 +63,7 @@ $userWishlets = $userWishlets ?? [];
                             </div>
 
                             <form method="POST" action="<?= $assignAction ?>" class="flex items-center gap-2 shrink-0">
+                                <?= csrf_field() ?>
                                 <label for="wishlet-select-<?= $itemId ?>" class="sr-only">
                                     Assign <?= $itemName ?> to a wishlet group
                                 </label>

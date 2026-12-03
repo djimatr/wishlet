@@ -1,6 +1,8 @@
 <?php
 // app/routes/wishlet_store.php — POST /wishlets
 
+csrf_verify();
+
 $userId       = (int) $_SESSION['user_id'];
 $name         = trim((string) ($_POST['name'] ?? ''));
 $eventType    = trim((string) ($_POST['event_type'] ?? 'general'));

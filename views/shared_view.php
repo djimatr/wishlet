@@ -20,7 +20,8 @@ $nextParam   = '?next=' . urlencode('/w/' . $token);
     <title><?= $wishletName ?> — Wishlet</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased"
+      hx-headers='<?= json_encode(['X-CSRF-Token' => csrf_token()], JSON_HEX_APOS | JSON_HEX_TAG) ?>'>
     <header class="bg-white border-b border-slate-200">
         <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
             <span class="font-bold text-slate-900">🎁 Wishlet</span>

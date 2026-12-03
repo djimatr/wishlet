@@ -1,6 +1,8 @@
 <?php
 // app/routes/wishlet_share.php — POST /wishlets/{id}/share (rotate link)
 
+csrf_verify();
+
 $wishletId = (int) $routeParams['id'];
 $userId    = (int) $_SESSION['user_id'];
 

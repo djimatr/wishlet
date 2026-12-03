@@ -68,12 +68,6 @@ $userId          = (int) ($_SESSION['user_id'] ?? 0);
 $isOwner         = $isAuthenticated && (int) $wishlet['user_id'] === $userId;
 
 // CSRF token for claim/unclaim forms (only meaningful when logged in)
-$csrf = '';
-if ($isAuthenticated) {
-    if (empty($_SESSION['claim_csrf'])) {
-        $_SESSION['claim_csrf'] = bin2hex(random_bytes(16));
-    }
-    $csrf = $_SESSION['claim_csrf'];
-}
+$csrf = $isAuthenticated ? csrf_token() : '';
 
 require view('shared_view.php');

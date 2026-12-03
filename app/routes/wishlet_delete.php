@@ -1,6 +1,8 @@
 <?php
 // app/routes/wishlet_delete.php — POST /wishlets/{id} (soft delete)
 
+csrf_verify();
+
 $wishletId = (int) $routeParams['id'];
 $userId    = (int) $_SESSION['user_id'];
 

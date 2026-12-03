@@ -15,9 +15,7 @@ if (!$userId) {
 }
 
 /* ---------- CSRF token for the confirmation form ---------- */
-if (empty($_SESSION['qs_csrf'])) {
-    $_SESSION['qs_csrf'] = bin2hex(random_bytes(16));
-}
+$qsCsrf = csrf_token();
 
 /* ---------- Input helpers: http/https only, length-capped ---------- */
 function qs_clean_url(?string $raw): string
@@ -41,10 +39,7 @@ $imageUrl   = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
-    if (!hash_equals($_SESSION['qs_csrf'], (string) ($_POST['qs_csrf'] ?? ''))) {
-        http_response_code(419);
-        exit('Session expired. Close this window and click the bookmarklet again.');
-    }
+    csrf_verify();
 
     $productUrl = qs_clean_url($_POST['product_url'] ?? null);
     $itemName   = qs_clean_text($_POST['item_name'] ?? null, 200);
@@ -133,7 +128,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             <?php endif; ?>
 
             <form method="post" class="space-y-3 text-left">
-                <input type="hidden" name="qs_csrf" value="<?= htmlspecialchars($_SESSION['qs_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($qsCsrf, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="image_url" value="<?= htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="product_url" value="<?= htmlspecialchars($productUrl, ENT_QUOTES, 'UTF-8') ?>">
 

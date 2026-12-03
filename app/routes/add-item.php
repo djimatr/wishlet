@@ -7,6 +7,8 @@ if (!isset($_SERVER['HTTP_HX_REQUEST']) || $_SERVER['REQUEST_METHOD'] !== 'POST'
     exit('Direct access not allowed.');
 }
 
+csrf_verify();
+
 $userId = $_SESSION['user_id'] ?? null;
 if (!$userId) {
     http_response_code(401);

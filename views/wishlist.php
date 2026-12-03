@@ -12,7 +12,8 @@
     <!-- HTMX CDN -->
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 antialiased">
+<body class="bg-slate-50 min-h-screen text-slate-800 antialiased"
+      hx-headers='<?= json_encode(['X-CSRF-Token' => csrf_token()], JSON_HEX_APOS | JSON_HEX_TAG) ?>'>
 
     <!-- Modular Navigation Bar -->
     <?php include __DIR__ . '/partials/nav.php'; ?>

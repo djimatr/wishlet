@@ -69,7 +69,8 @@ if (is_array($inviteFlash)) {
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased"
+      hx-headers='<?= json_encode(['X-CSRF-Token' => csrf_token()], JSON_HEX_APOS | JSON_HEX_TAG) ?>'>
 <?php include __DIR__ . '/partials/nav.php'; ?>
 
 <main class="max-w-3xl mx-auto px-4 py-8">
@@ -198,6 +199,7 @@ if (is_array($inviteFlash)) {
                     <!-- Inline edit form -->
                     <form method="POST" action="<?= $updateUrl ?>" id="edit-form-<?= $itemId ?>"
                           class="hidden mt-4 space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <?= csrf_field() ?>
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1" for="item-name-<?= $itemId ?>">Item Name</label>
                             <input type="text" id="item-name-<?= $itemId ?>" name="item_name" required maxlength="200"
@@ -274,6 +276,7 @@ if (is_array($inviteFlash)) {
                     Cancel
                 </button>
                 <form id="delete-form" method="POST" action="">
+                    <?= csrf_field() ?>
                     <!-- Tells the handler which group page to return to -->
                     <input type="hidden" name="return_to" value="<?= $wishletId ?>">
                     <button type="submit"
@@ -304,6 +307,7 @@ if (is_array($inviteFlash)) {
             </div>
 
             <form method="POST" action="<?= htmlspecialchars(url('wishlet.delete', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
+                <?= csrf_field() ?>
                 <!-- Body -->
                 <div class="p-5 space-y-3">
                     <?php if (empty($items)): ?>
@@ -379,6 +383,7 @@ if (is_array($inviteFlash)) {
                 <hr class="border-slate-200">
                 <form method="POST" action="<?= htmlspecialchars(url('wishlet.invite', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>"
                       class="space-y-2">
+                    <?= csrf_field() ?>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">
                         Invite by email
                     </label>
@@ -468,6 +473,7 @@ if (is_array($inviteFlash)) {
 
                 <hr class="border-slate-200">
                 <form method="POST" action="<?= htmlspecialchars(url('wishlet.share', ['id' => $wishletId]), ENT_QUOTES, 'UTF-8') ?>">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="action" value="rotate">
                     <button type="submit"
                             class="text-xs font-semibold text-red-600 hover:text-red-700 hover:underline">
