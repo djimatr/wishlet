@@ -11,7 +11,7 @@ return [
     ],
 
     'smtp' => [
-        'host'       => 'smtp.gmail.com',   // or your Linux host's SMTP
+        'host'       => getenv('MAIL_HOST') ?: 'smtp.yourhost.com',  // prod: the host's own SMTP relay, not Gmail
         'port'       => 587,
         'encryption' => 'tls',              // 'tls' (587) or 'ssl' (465)
         'username'   => getenv('MAIL_USER'),   // set in production env / .htaccess

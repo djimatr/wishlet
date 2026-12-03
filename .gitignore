@@ -2,3 +2,5 @@ node_modules/
 vendor/
 .env
 *.copy.php
+* copy.php
+storage/

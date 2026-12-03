@@ -73,8 +73,9 @@ if ($action === 'unclaim') {
     }
 }
 
-// Notify the group owner (Elfster behavior)
-if ($upd->rowCount() > 0) {
+// Notify the group owner (Elfster behavior) — on a real claim only.
+// An unclaim frees the gift again, so "X reserved Y" would be a lie.
+if ($action === 'claim' && $upd->rowCount() > 0) {
     $ownerStmt = $pdo->prepare('SELECT email, first_name FROM users WHERE id = ?');
     $ownerStmt->execute([(int) $wishlet['user_id']]);
     $owner = $ownerStmt->fetch(PDO::FETCH_ASSOC);
@@ -85,6 +86,7 @@ if ($upd->rowCount() > 0) {
         $itemName = (string) $itemStmt->fetchColumn();
 
         $guestName = $_SESSION['first_name'] ?? 'A guest';
+        $scheme    = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
         $listUrl   = $scheme . '://' . $_SERVER['HTTP_HOST'] . appBasePath() . url('wishlet.view', ['id' => $wishlet['id']]);
 
         send_mail(

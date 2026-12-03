@@ -3,6 +3,13 @@
 require_once __DIR__ . '/vendor/autoload.php';
 Dotenv\Dotenv::createImmutable(__DIR__)->safeLoad();
 
+// Timezone: PHP must agree with MySQL, or PHP-side date() drifts from the
+// NOW()-written columns (claimed_at, deleted_at, created_at). XAMPP ships
+// php.ini with date.timezone=Europe/Berlin while MySQL follows the OS zone,
+// which put logged email filenames 6 hours in the future. Override with APP_TZ.
+// Lives here because this is the one file every entry point (web + CLI) loads.
+date_default_timezone_set($_ENV['APP_TZ'] ?? 'America/New_York');
+
 $host = '127.0.0.1';
 $db   = 'wishlet';
 $user = 'wishlet';
