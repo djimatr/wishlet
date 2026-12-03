@@ -6,7 +6,7 @@ Secret Santa…), then share a group with guests who can view the list and
 reserve gifts — so nobody buys the same thing twice. Design inspiration:
 Elfster, with a bookmarklet-first workflow.
 
-## Current status (v0.6 — share & claim loop complete, email layer in progress)
+## Current status (v0.7 — share & claim loop complete, Trash & Restore in place)
 
 **Saving items**
 
@@ -22,6 +22,9 @@ Elfster, with a bookmarklet-first workflow.
 - Item CRUD: edit name/price/group inline on the group page; soft delete everywhere
   (`deleted_at`); group delete requires relocating live items (another group or Unassigned).
 - Unassigned inbox for items without a group.
+- `/trash` lists soft-deleted items and groups with Restore. An item whose group
+  was deleted too returns to Unassigned; restoring a group leaves its former
+  items where they were moved. The nav carries a live count badge.
 
 **Sharing & claims**
 
@@ -79,8 +82,9 @@ per-route handlers. No build step. MIT licensed.
 ## Roadmap
 
 1. **Email layer** — done: driver switch, verification, claim notification,
-   invitations. (Next up: Trash & Restore.)
-2. Trash & Restore UI over the soft-delete data.
+   invitations.
+2. **Trash & Restore UI** — done: `/trash` page, CSRF-protected restore for items
+   and groups, nav count badge. (Next up: Secret Santa draw engine.)
 3. Secret Santa draw engine (constraint-aware: exclusions, no self-draw,
    circular assignment) — unblocked once email exists.
 4. Production hardening & deploy: swap in the real affiliate IDs (deliberately

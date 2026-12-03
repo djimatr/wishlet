@@ -5,14 +5,28 @@
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $homeUrl = (appBasePath() !== '' ? appBasePath() . '/' : '/');
 $wishlistUrl = $base . '/wishlist';
+$trashUrl = $base . '/trash';
 $logoutUrl = $base . '/logout';
 
 $displayName = htmlspecialchars((string) ($userName ?? ($_SESSION['first_name'] ?? 'Friend')), ENT_QUOTES, 'UTF-8');
 $count = (int) ($wishlistCount ?? 0);
 
+// Small badge on the Trash link; the partial is only included on signed-in pages.
+$trashCount = 0;
+if (isset($pdo) && !empty($_SESSION['user_id'])) {
+    $uid = (int) $_SESSION['user_id'];
+    $tc = $pdo->prepare(
+        'SELECT (SELECT COUNT(*) FROM wishlist_items WHERE user_id = ? AND deleted_at IS NOT NULL)
+              + (SELECT COUNT(*) FROM wishlets WHERE user_id = ? AND deleted_at IS NOT NULL)'
+    );
+    $tc->execute([$uid, $uid]);
+    $trashCount = (int) $tc->fetchColumn();
+}
+
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$isTrashActive = str_ends_with($currentPath, '/trash');
 $isWishlistActive = str_ends_with($currentPath, '/wishlist');
-$isHomeActive = !$isWishlistActive;
+$isHomeActive = !$isWishlistActive && !$isTrashActive;
 ?>
 <link href="<?= htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8') ?>/output.css" rel="stylesheet">
 <nav class="bg-white shadow-lg sticky top-0 z-40">
@@ -43,6 +57,17 @@ $isHomeActive = !$isWishlistActive;
                     class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-green-100 text-green-800">
                 <?= $count ?>
               </span>
+            </a>
+          </li>
+          <li>
+            <a href="<?= $trashUrl ?>"
+               class="<?= $isTrashActive ? 'text-green-700 bg-green-50 font-semibold' : 'hover:text-green-700 hover:bg-gray-50' ?> px-3 py-2 rounded-md text-sm inline-flex items-center gap-2 transition">
+              <span>Trash</span>
+              <?php if ($trashCount > 0): ?>
+                <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-slate-200 text-slate-700">
+                  <?= $trashCount ?>
+                </span>
+              <?php endif; ?>
             </a>
           </li>
 
@@ -108,6 +133,15 @@ $isHomeActive = !$isWishlistActive;
         <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-green-100 text-green-800">
           <?= $count ?>
         </span>
+      </a>
+      <a href="<?= $trashUrl ?>"
+         class="<?= $isTrashActive ? 'bg-green-50 text-green-700' : 'text-gray-900 hover:bg-gray-100' ?> flex items-center justify-between px-3 py-2 rounded-md text-base font-medium">
+        <span>Trash</span>
+        <?php if ($trashCount > 0): ?>
+          <span class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-slate-200 text-slate-700">
+            <?= $trashCount ?>
+          </span>
+        <?php endif; ?>
       </a>
 
       <!-- Mobile Account Dropdown -->

@@ -73,9 +73,15 @@ relax this to "any path starting with /".
 → double-reserve races get 409. Owners cannot claim on their own lists.
 
 Claims bind to real user IDs; anonymous writes are refused.
+- **Restores:** only soft-deleted rows owned by the caller are restorable; a
+  replay against a live row or someone else's row is **404**, not a silent 200.
+  An item whose group was also deleted returns to Unassigned rather than into an
+  invisible group. Restoring a group does **not** pull items back — group delete
+  already moved them out, and reversing that would guess the user's intent.
+  Each restore redirects to `/trash` with a one-shot session flash.
 - **CSRF:** one shared token (`csrf_token()` in `helpers.php`) for every
   state-changing route — `csrf_field()` in forms, `hx-headers` on `<body>` for
-  bare HTMX buttons, `csrf_verify()` in all 10 POST handlers. Replaced the earlier
+  bare HTMX buttons, `csrf_verify()` in all 12 POST handlers. Replaced the earlier
   per-feature `claim_csrf`/`qs_csrf` tokens, which covered 2 of 9 routes.
   Failure is **419**, set via `header()` — `http_response_code(419)` silently
   returns false because 419 is not in PHP's status list.
