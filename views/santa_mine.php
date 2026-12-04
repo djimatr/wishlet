@@ -49,10 +49,10 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
             <ul class="space-y-3">
                 <?php foreach ($assignments as $a): ?>
                     <?php
-                    $receiver = santa_name([
-                        'first_name' => $a['receiver_first'],
-                        'last_name'  => $a['receiver_last'],
-                    ]);
+                    // Built in the route from the group's participant list: two
+                    // people can share a name, and this is the only place the
+                    // recipient is identified.
+                    $receiver = $labelsByAssignment[(int) $a['id']] ?? 'Someone';
                     ?>
                     <li class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
                         <div class="flex flex-wrap items-start justify-between gap-4">

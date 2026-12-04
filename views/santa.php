@@ -15,6 +15,28 @@ $total     = (int) ($status['total'] ?? 0);
 $notified  = (int) ($status['notified'] ?? 0);
 $drawnAt   = !empty($status['drawn_at']) ? date('M j, Y g:i A', strtotime((string) $status['drawn_at'])) : null;
 $canDraw   = count($participants) >= 2;
+
+// Two people can share a name (a father and son, two cousins), and in a draw the
+// label is the only thing identifying a recipient — so these escalate until they
+// are unique. See person_labels().
+$labels = person_labels(array_merge($participants, $familyCandidates));
+$label  = static fn(array $person): string => $labels[(int) $person['id']] ?? person_short_name($person);
+
+$hasChildren = false;
+foreach ($participants as $p) {
+    if (($p['account_type'] ?? 'adult') === 'child') {
+        $hasChildren = true;
+        break;
+    }
+}
+
+$hasRules = false;
+foreach ($exclusions as $row) {
+    if (!empty($row)) {
+        $hasRules = true;
+        break;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -116,7 +138,7 @@ $canDraw   = count($participants) >= 2;
                                 <input type="checkbox" name="players[]" value="<?= (int) $candidate['id'] ?>"
                                        <?= $inDraw ? 'checked' : '' ?>
                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                <span><?= $esc(santa_name($candidate)) ?></span>
+                                <span><?= $esc($label($candidate)) ?></span>
                                 <span class="text-[11px] uppercase tracking-wide text-slate-400">
                                     <?= $candidate['account_type'] === 'child' ? 'Child' : 'Parent' ?>
                                 </span>
@@ -135,6 +157,48 @@ $canDraw   = count($participants) >= 2;
                         </button>
                     </div>
                 </form>
+            </section>
+        <?php endif; ?>
+
+        <?php if ($hasChildren || $hasRules): ?>
+            <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                <h2 class="text-base font-bold text-slate-900">Quick rules</h2>
+                <p class="text-xs text-slate-500 mt-1">
+                    For the rules that are tedious to tick by hand. Everything they add still shows
+                    up ticked below, so you can undo any single pair there.
+                </p>
+
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <?php if ($hasChildren): ?>
+                        <form method="POST" action="<?= $esc(url('santa.preset', ['id' => $wishlet['id']])) ?>">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="preset" value="kids_adults">
+                            <button type="submit"
+                                    class="px-3 py-2 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition">
+                                Children never draw adults
+                            </button>
+                        </form>
+                    <?php endif; ?>
+
+                    <?php if ($hasRules): ?>
+                        <form method="POST" action="<?= $esc(url('santa.preset', ['id' => $wishlet['id']])) ?>">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="preset" value="clear">
+                            <button type="submit"
+                                    onclick="return confirm('Remove every exclusion rule for this group?')"
+                                    class="px-3 py-2 text-sm font-semibold text-red-700 bg-white hover:bg-red-50 border border-red-200 rounded-lg transition">
+                                Clear all rules
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+
+                <?php if ($hasChildren): ?>
+                    <p class="text-xs text-slate-400 mt-3">
+                        The children rule needs at least two of each. It also means the draw can no longer be
+                        one big circle — children and adults will form their own, and the draw will tell you so.
+                    </p>
+                <?php endif; ?>
             </section>
         <?php endif; ?>
 
@@ -160,7 +224,7 @@ $canDraw   = count($participants) >= 2;
                             <?php $giverId = (int) $p['id']; ?>
                             <div class="px-5 py-4 flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-900"><?= $esc(santa_name($p)) ?></p>
+                                    <p class="text-sm font-semibold text-slate-900"><?= $esc($label($p)) ?></p>
                                     <p class="text-xs text-slate-500 truncate">
                                         <?= !empty($p['email'])
                                             ? $esc($p['email'])
@@ -182,7 +246,7 @@ $canDraw   = count($participants) >= 2;
                                                    value="<?= $otherId ?>"
                                                    <?= $checked ?>
                                                    class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                            <?= $esc(santa_name($other)) ?>
+                                            <?= $esc($label($other)) ?>
                                         </label>
                                     <?php endforeach; ?>
                                 </div>
@@ -213,8 +277,14 @@ $canDraw   = count($participants) >= 2;
                             <a href="<?= $esc(url('santa.mine')) ?>" class="underline">My assignments</a>.
                         </p>
                     </div>
-                    <form method="POST" action="<?= $esc(url('santa.draw', ['id' => $wishlet['id']])) ?>">
+                    <form method="POST" action="<?= $esc(url('santa.draw', ['id' => $wishlet['id']])) ?>"
+                          class="flex flex-col items-end gap-2">
                         <?= csrf_field() ?>
+                        <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                            <input type="checkbox" name="avoid_last" value="1"
+                                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            Don't repeat last draw's matches
+                        </label>
                         <button type="submit"
                                 onclick="return confirm('Run a new draw? This replaces and re-emails everyone’s assignment.')"
                                 class="px-4 py-2 text-sm font-semibold bg-slate-700 hover:bg-slate-800 text-white rounded-lg transition">

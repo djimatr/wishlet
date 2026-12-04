@@ -73,6 +73,101 @@ if (!function_exists('absoluteUrl')) {
     }
 }
 
+if (!function_exists('person_short_name')) {
+    /**
+     * "Alex B" — enough to identify someone without printing a whole name.
+     * Shared so the family roster and the Secret Santa draw agree on the shape.
+     */
+    function person_short_name(array $person): string
+    {
+        $first = trim((string) ($person['first_name'] ?? ''));
+        $last  = trim((string) ($person['last_name'] ?? ''));
+
+        if ($first === '') {
+            return 'Someone';
+        }
+
+        return $first . ($last !== '' ? ' ' . mb_substr($last, 0, 1) . '.' : '');
+    }
+}
+
+if (!function_exists('person_labels')) {
+    /**
+     * Unique display labels for a set of people, keyed by id.
+     *
+     * Names are how people are told apart on screen, and two people can share
+     * one — a father and son, two cousins, a child named after a parent. In a
+     * Secret Santa draw the label is the ONLY thing identifying a recipient, so
+     * an ambiguous one is a real failure, not a cosmetic one.
+     *
+     * Labels escalate only as far as they must: first name + initial → full name
+     * → account type → a number. A group where nobody collides keeps the short
+     * form it always had, so this changes nothing for the common case.
+     *
+     * @param array $people rows with id, first_name, last_name, account_type
+     * @return array<int,string> person id => label
+     */
+    function person_labels(array $people): array
+    {
+        $byId = [];
+        foreach ($people as $person) {
+            $byId[(int) $person['id']] = $person;
+        }
+
+        // Group by the short label. Two people can only collide there if they
+        // share a first name and a last initial, so grouping is complete: a full
+        // name that differs can never equal someone else's short label.
+        $groups = [];
+        foreach ($byId as $id => $person) {
+            $groups[person_short_name($person)][] = $id;
+        }
+
+        $labels = [];
+
+        foreach ($groups as $short => $ids) {
+            if (count($ids) === 1) {
+                $labels[$ids[0]] = $short;
+                continue;
+            }
+
+            $fulls = [];
+            $roles = [];
+            foreach ($ids as $id) {
+                $first = trim((string) ($byId[$id]['first_name'] ?? ''));
+                $last  = trim((string) ($byId[$id]['last_name'] ?? ''));
+                $fulls[$id] = trim($first . ' ' . $last);
+                $roles[$id] = (($byId[$id]['account_type'] ?? 'adult') === 'child') ? 'child' : 'adult';
+            }
+
+            // Full names, when they actually differ — "Dom Jag" vs "Dom Jag Jr".
+            if (!in_array('', $fulls, true) && count(array_unique($fulls)) === count($ids)) {
+                foreach ($fulls as $id => $full) {
+                    $labels[$id] = $full;
+                }
+                continue;
+            }
+
+            // Same full name. The role only helps when the roles differ; two
+            // children called Mia would both read "Mia (child)".
+            if (count(array_unique($roles)) === count($ids)) {
+                foreach ($ids as $id) {
+                    $labels[$id] = $short . ' (' . $roles[$id] . ')';
+                }
+                continue;
+            }
+
+            // Identical name and role: number them and stop being clever.
+            $n = 1;
+            foreach ($ids as $id) {
+                $labels[$id] = $short . ' (' . $n . ')';
+                $n++;
+            }
+        }
+
+        return $labels;
+    }
+}
+
 if (!function_exists('csrf_token')) {
     /**
      * One token per session, used by every state-changing route. Per-feature tokens

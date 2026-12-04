@@ -46,11 +46,18 @@ Elfster, with a bookmarklet-first workflow.
 **Secret Santa**
 
 - Organizer page per group (`/wishlist/{id}/santa`) chooses mutual exclusions and
-  runs a constraint-aware draw: one continuous circle, no self-draw, no excluded
-  pair. Participants are the owner, signed-in invitees who accepted, and any
-  family member the organizer ticks under **Who's playing?** — a child has no
-  address to accept an invite with, so that tick is the only way in. Changing the
-  list never alters a draw that already ran; the next draw uses it.
+  runs a constraint-aware draw: no self-draw, no excluded pair, and one continuous
+  circle wherever the rules allow it. Participants are the owner, signed-in
+  invitees who accepted, and any family member the organizer ticks under **Who's
+  playing?** — a child has no address to accept an invite with, so that tick is the
+  only way in. Changing the list never alters a draw that already ran.
+- **Quick rules** bulk-add the exclusions that are tedious to tick: *children never
+  draw adults* (derived from `account_type`) and *clear all rules*. Some rule sets
+  cannot form one circle — children and adults become separate blocks — so the draw
+  falls back to several circles and the flash says so.
+- The redraw form can **avoid the previous draw's matches**. That constraint is
+  merged in for one draw and never saved as a rule, so a small group does not
+  slowly exclude itself into impossibility.
 - Each giver gets only their own assignment, by email and on `/santa`, with a
   link to the group's wish list and an "Email me again" button. A child has no
   address, so there is nothing to send — their assignment is already waiting when
@@ -79,6 +86,9 @@ Elfster, with a bookmarklet-first workflow.
   signed-in family member can reserve a gift (the owner never sees who claimed).
 - Parents can rename a child and reset their PIN inline. Nothing is ever emailed
   to a child account — `santa_email_assignment()` refuses an empty recipient.
+- Duplicate names are allowed (a child named after a parent) but warned about at
+  creation; anywhere a name is the only identifier — the sign-in picker, a Secret
+  Santa assignment — labels escalate until unique (`person_labels()`).
 
 **Email (partially wired)**
 

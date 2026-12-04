@@ -81,4 +81,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Two children can share a name. The picker is where a wrong tap is expensive —
+// five failed PINs lock the membership, so guessing the wrong "Mia" locks the
+// OTHER Mia out. Labels escalate until they are unique.
+$labels = [];
+if ($members !== []) {
+    $people = [];
+    foreach ($members as $member) {
+        $people[] = [
+            'id'           => (int) $member['user_id'],
+            'first_name'   => (string) $member['first_name'],
+            'last_name'    => (string) $member['last_name'],
+            'account_type' => (string) $member['account_type'],
+        ];
+    }
+    $labels = person_labels($people);
+}
+
 require view('family_signin.php');

@@ -90,7 +90,7 @@ $displayName = static function (array $member): string {
                                         <?= $esc(mb_strtoupper(mb_substr(trim((string) $member['first_name']), 0, 1))) ?>
                                     </div>
                                     <p class="mt-2 text-sm font-semibold text-slate-900 truncate">
-                                        <?= $esc($displayName($member)) ?>
+                                        <?= $esc($labels[(int) $member['user_id']] ?? $displayName($member)) ?>
                                     </p>
                                 </div>
                             </label>

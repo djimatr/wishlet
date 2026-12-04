@@ -81,12 +81,25 @@ Claims bind to real user IDs; anonymous writes are refused.
   because a family child can never accept an email invite, and it is filtered
   server-side against the organizer's own circle — a tampered POST can only add
   someone they could have ticked anyway. Exclusions are mutual — the UI
-  ticks one pair, the handler writes both directions — and the draw is a single
-  cycle (`santa_draw()` returns a permutation whose one loop covers everyone).
+  ticks one pair, the handler writes both directions — and the draw prefers a
+  single cycle (`santa_draw()` returns a permutation whose one loop covers
+  everyone). **One circle is preferred, not enforced:** "children never draw
+  adults" splits the group into two blocks, and a cycle through both would have to
+  alternate perfectly, which almost never balances. When the single-circle search
+  fails, `santa_draw()` falls back to any valid derangement and
+  `santa_is_single_cycle()` lets the caller say "drawn as separate circles" in the
+  flash. Separate circles beat no draw at all.
   Assignments are private: organizer sees counts only; each giver gets an email
   and a `/santa` page showing just their own recipient. Redraw deletes and replaces
   the whole draw, then re-emails everyone. An impossible constraint set flashes an
   error and leaves the previous draw untouched.
+  **Presets only derive what the data actually knows.** "Children never draw
+  adults" comes from `account_type`. There is no couples preset because nothing in
+  the schema records a couple, and inferring one from a shared surname would
+  silently produce wrong draws — worse than making the organizer tick it.
+  **"Avoid last draw" is transient:** the previous mapping is merged into the
+  exclusion map for one draw and never written to `santa_exclusions`. Persisted,
+  it would accumulate year after year until a small group had no legal pairs left.
   **No-email givers are not failures:** a child has no address, so `santa_notify()`
   marks the row delivered, counts it separately, and the flash says "N will see it
   on their Santa page" instead of reporting a broken email. The resend button is
@@ -146,6 +159,15 @@ at the top of every loop.
 committed is permanent. `mail_config.php` credentials must be env-based too.
 Flip repo to PRIVATE before production launch.
 ## UX patterns
+- **Duplicate names are legal, and displays disambiguate.** Nothing keys off a
+  name — every identity is an id — so a child named after a parent is allowed,
+  with a warning at creation (`family_name_conflict()`), because the parent can
+  still choose a nickname and that is cheaper than any label. Where a name is the
+  ONLY identifier — the Secret Santa assignment email, `/santa`, the exclusion
+  grid, the child sign-in picker — `person_labels()` escalates short name → full
+  name → account type → a number, only as far as needed. Groups with no collision
+  keep the short form. The sign-in picker matters most: five failed PINs lock the
+  *membership*, so guessing the wrong same-named child locks the other one out.
 - **Error visibility:** htmx 2 discards 4xx/5xx by default. Pages with HTMX forms
 carry the `htmx-config` meta tag (responseHandling swap [45]xx) BEFORE the htmx
 script tag, plus `hx-target-error` on the form. Without this, every error

@@ -16,6 +16,19 @@ if ($wishlet === false) {
 $participants = santa_participants($pdo, $wishletId, $userId);
 $exclusions   = santa_exclusions($pdo, $wishletId);
 
+// "Don't repeat last draw" is a ONE-SHOT constraint, deliberately not written to
+// santa_exclusions: persisted, it would pile up year after year until a small
+// group has no legal pairs left.
+if (!empty($_POST['avoid_last'])) {
+    $previous = $pdo->prepare(
+        'SELECT giver_user_id, receiver_user_id FROM santa_assignments WHERE wishlet_id = ?'
+    );
+    $previous->execute([$wishletId]);
+    foreach ($previous->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $exclusions[(int) $row['giver_user_id']][(int) $row['receiver_user_id']] = true;
+    }
+}
+
 try {
     $mapping = santa_draw($participants, $exclusions);
 } catch (RuntimeException $e) {
@@ -23,6 +36,11 @@ try {
     header('Location: ' . url('santa.view', ['id' => $wishletId]));
     exit;
 }
+
+// Some rule sets (children never draw adults) cannot be satisfied by one circle.
+// The draw then comes back as several circles, and the organizer should hear it
+// from us rather than discover it at the party.
+$split = !santa_is_single_cycle($mapping);
 
 santa_save_draw($pdo, $wishletId, $mapping);
 $result = santa_notify($pdo, $wishletId);
@@ -36,6 +54,10 @@ if (!empty($result['no_email'])) {
     $parts[] = $result['no_email'] . ' will see it on their Santa page when they sign in';
 }
 $message .= $parts === [] ? 'no one to notify.' : implode(', ', $parts) . '.';
+
+if ($split) {
+    $message .= ' Your rules split the group, so it was drawn as separate circles.';
+}
 
 if ($result['failed'] > 0) {
     $message .= ' ' . $result['failed'] . ' email' . ($result['failed'] === 1 ? '' : 's')

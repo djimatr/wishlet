@@ -250,6 +250,32 @@ if (!function_exists('family_signin')) {
     }
 }
 
+if (!function_exists('family_name_conflict')) {
+    /**
+     * True when another member of this circle already has the same full name.
+     *
+     * Not an error — children are often named after a parent — but the sign-in
+     * roster and the Secret Santa draw both identify people by name, so the
+     * parent should hear about it while they can still choose a nickname.
+     * Pass $ignoreMemberId when editing, so a rename does not collide with itself.
+     */
+    function family_name_conflict(PDO $pdo, int $circleId, string $first, string $last, int $ignoreMemberId = 0): bool
+    {
+        $stmt = $pdo->prepare(
+            'SELECT 1
+             FROM family_members fm
+             JOIN users u ON u.id = fm.user_id
+             WHERE fm.circle_id = ? AND fm.removed_at IS NULL AND fm.id <> ?
+               AND LOWER(TRIM(u.first_name)) = LOWER(TRIM(?))
+               AND LOWER(TRIM(u.last_name))  = LOWER(TRIM(?))
+             LIMIT 1'
+        );
+        $stmt->execute([$circleId, $ignoreMemberId, $first, $last]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+}
+
 if (!function_exists('family_flash')) {
     function family_flash(string $kind, string $message): void
     {

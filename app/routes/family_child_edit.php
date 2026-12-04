@@ -57,6 +57,11 @@ $pdo->prepare('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?')
 
 $message = $first . ' updated.';
 
+if (family_name_conflict($pdo, (int) $circle['id'], $first, $last, $memberId)) {
+    $message .= ' There is already another ' . trim($first . ' ' . $last) . ' in this family — '
+        . 'rename one if the sign-in list or Secret Santa gets confusing.';
+}
+
 if ($pin !== '') {
     $pdo->prepare('UPDATE users SET pin_hash = ? WHERE id = ?')
         ->execute([password_hash($pin, PASSWORD_DEFAULT), (int) $member['user_id']]);

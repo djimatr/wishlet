@@ -9,6 +9,27 @@ $stmt = $pdo->prepare(
 $stmt->execute([$userId]);
 $assignments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+// One label map per group, so a recipient is identified the same way the email
+// named them — including the disambiguation when two people share a name.
+$labelsByAssignment = [];
+$labelCache         = [];
+
+foreach ($assignments as $assignment) {
+    $wishletId = (int) $assignment['wishlet_id'];
+
+    if (!isset($labelCache[$wishletId])) {
+        $labelCache[$wishletId] = person_labels(
+            santa_participants($pdo, $wishletId, (int) $assignment['owner_id'])
+        );
+    }
+
+    $labelsByAssignment[(int) $assignment['id']] = $labelCache[$wishletId][(int) $assignment['receiver_user_id']]
+        ?? santa_name([
+            'first_name' => $assignment['receiver_first'],
+            'last_name'  => $assignment['receiver_last'],
+        ]);
+}
+
 $userName = $_SESSION['first_name'] ?? 'Friend';
 $stmtCount = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE user_id = ? AND deleted_at IS NULL');
 $stmtCount->execute([$userId]);

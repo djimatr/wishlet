@@ -144,18 +144,24 @@ if (!function_exists('santa_name')) {
     /** "Alex B" — enough to identify someone without printing a whole address. */
     function santa_name(array $user): string
     {
-        $first = trim((string) ($user['first_name'] ?? ''));
-        $last  = trim((string) ($user['last_name'] ?? ''));
-        return $first === '' ? 'Someone' : $first . ($last !== '' ? ' ' . mb_substr($last, 0, 1) . '.' : '');
+        return person_short_name($user);
     }
 }
 
 if (!function_exists('santa_draw')) {
     /**
-     * Return giver id => receiver id forming ONE cycle, no self-draw, and no
-     * giver assigned to an excluded receiver.
+     * Return giver id => receiver id, no self-draw, and no giver assigned to an
+     * excluded receiver.
      *
-     * @throws RuntimeException when constraints have no solution.
+     * ONE circle is preferred: it is the guarantee that nobody is stranded in a
+     * private two-person swap. But some rule sets make one circle impossible —
+     * "children never draw adults" splits the group into two blocks, and a cycle
+     * through both blocks would have to alternate perfectly, which almost never
+     * balances. So when the single-circle search fails, this falls back to any
+     * valid derangement: separate circles beat no draw at all. Callers use
+     * santa_is_single_cycle() to tell the organizer which one they got.
+     *
+     * @throws RuntimeException when constraints have no solution at all.
      */
     function santa_draw(array $participants, array $exclusions): array
     {
@@ -207,19 +213,35 @@ if (!function_exists('santa_draw')) {
             shuffle($givers);
             $next = [];
             $used = [];
-            if (santa_backtrack($givers, 0, $ids, $blocked, $next, $used, $n)) {
+            if (santa_backtrack($givers, 0, $ids, $blocked, $next, $used, $n, true)) {
                 return $next;
             }
         }
 
-        throw new RuntimeException('No valid circular draw — loosen the exclusions.');
+        // Second chance: the same search without insisting on one circle. This is
+        // what makes "kids draw kids, adults draw adults" possible.
+        for ($attempt = 0; $attempt < 120; $attempt++) {
+            $givers = $ids;
+            shuffle($givers);
+            $next = [];
+            $used = [];
+            if (santa_backtrack($givers, 0, $ids, $blocked, $next, $used, $n, false)) {
+                return $next;
+            }
+        }
+
+        throw new RuntimeException('No valid draw — loosen the exclusions.');
     }
 }
 
 if (!function_exists('santa_backtrack')) {
-    function santa_backtrack(array $givers, int $index, array $ids, array $blocked, array &$next, array &$used, int $n): bool
+    function santa_backtrack(array $givers, int $index, array $ids, array $blocked, array &$next, array &$used, int $n, bool $singleCycle): bool
     {
         if ($index === count($givers)) {
+            if (!$singleCycle) {
+                return true;
+            }
+
             $start = $ids[0];
             $cur   = $start;
             $seen  = [];
@@ -243,28 +265,83 @@ if (!function_exists('santa_backtrack')) {
             }
 
             // Would this edge close a cycle before everyone has been assigned?
-            $cur   = $receiver;
-            $steps = 0;
-            while (isset($next[$cur])) {
-                $cur = $next[$cur];
-                $steps++;
-                if ($cur === $giver) {
-                    continue 2;
-                }
-                if ($steps > $n) {
-                    break;
+            // Only a problem when one circle is required — otherwise closing early
+            // is just the end of one of several valid circles.
+            if ($singleCycle) {
+                $cur   = $receiver;
+                $steps = 0;
+                while (isset($next[$cur])) {
+                    $cur = $next[$cur];
+                    $steps++;
+                    if ($cur === $giver) {
+                        continue 2;
+                    }
+                    if ($steps > $n) {
+                        break;
+                    }
                 }
             }
 
             $next[$giver]  = $receiver;
             $used[$receiver] = true;
-            if (santa_backtrack($givers, $index + 1, $ids, $blocked, $next, $used, $n)) {
+            if (santa_backtrack($givers, $index + 1, $ids, $blocked, $next, $used, $n, $singleCycle)) {
                 return true;
             }
             unset($next[$giver], $used[$receiver]);
         }
 
         return false;
+    }
+}
+
+if (!function_exists('santa_is_single_cycle')) {
+    /** True when the mapping is one loop covering everyone (the preferred shape). */
+    function santa_is_single_cycle(array $mapping): bool
+    {
+        $n = count($mapping);
+        if ($n === 0) {
+            return true;
+        }
+
+        $start = array_key_first($mapping);
+        $cur   = $start;
+        $seen  = 0;
+
+        while ($seen < $n) {
+            if (!isset($mapping[$cur])) {
+                return false;
+            }
+            $cur = (int) $mapping[$cur];
+            $seen++;
+            if ($cur === (int) $start) {
+                return $seen === $n;
+            }
+        }
+
+        return false;
+    }
+}
+
+if (!function_exists('santa_add_exclusion_pair')) {
+    /**
+     * Write one mutual exclusion (both directions). Returns 1 when the pair was
+     * new, 0 when it was already fully blocked — so a preset can report how many
+     * rules it actually added instead of counting no-ops.
+     */
+    function santa_add_exclusion_pair(PDO $pdo, int $wishletId, int $a, int $b): int
+    {
+        $insert = $pdo->prepare(
+            'INSERT IGNORE INTO santa_exclusions (wishlet_id, user_id, excluded_user_id, created_at)
+             VALUES (?, ?, ?, NOW())'
+        );
+
+        $insert->execute([$wishletId, $a, $b]);
+        $added = $insert->rowCount();
+
+        $insert->execute([$wishletId, $b, $a]);
+        $added += $insert->rowCount();
+
+        return $added > 0 ? 1 : 0;
     }
 }
 
@@ -287,7 +364,9 @@ if (!function_exists('santa_save_draw')) {
 if (!function_exists('santa_assignment_sql')) {
     function santa_assignment_sql(): string
     {
-        return 'SELECT a.id, a.giver_user_id, a.drawn_at, a.notified_at,
+        return 'SELECT a.id, a.wishlet_id, a.giver_user_id, a.receiver_user_id,
+                       a.drawn_at, a.notified_at,
+                       w.user_id AS owner_id,
                        g.email, g.first_name AS giver_name,
                        r.first_name AS receiver_first, r.last_name AS receiver_last,
                        w.name AS list_name, link.token
@@ -304,8 +383,13 @@ if (!function_exists('santa_assignment_sql')) {
 }
 
 if (!function_exists('santa_email_assignment')) {
-    /** One email. Returns false if the mail layer could not write/send it. */
-    function santa_email_assignment(array $row): bool
+    /**
+     * One email. Returns false if the mail layer could not write/send it.
+     *
+     * $labels is the group's id => label map from person_labels(). Without it two
+     * people sharing a name both read "Dom J." and the recipient is a guess.
+     */
+    function santa_email_assignment(array $row, array $labels = []): bool
     {
         // Child accounts have no address (see app/family.php). They still see the
         // assignment on /santa; there is simply nothing to send, and calling the
@@ -314,7 +398,11 @@ if (!function_exists('santa_email_assignment')) {
             return false;
         }
 
-        $receiver = santa_name(['first_name' => $row['receiver_first'], 'last_name' => $row['receiver_last']]);
+        $receiverId = (int) ($row['receiver_user_id'] ?? 0);
+        $receiver   = $labels[$receiverId] ?? santa_name([
+            'first_name' => $row['receiver_first'],
+            'last_name'  => $row['receiver_last'],
+        ]);
         $listName = (string) $row['list_name'];
         $body = '<p style="font-family:sans-serif">Your Secret Santa draw for <strong>'
             . htmlspecialchars($listName, ENT_QUOTES, 'UTF-8') . '</strong> is ready.</p>'
@@ -350,6 +438,12 @@ if (!function_exists('santa_notify')) {
      */
     function santa_notify(PDO $pdo, int $wishletId): array
     {
+        $ownerStmt = $pdo->prepare('SELECT user_id FROM wishlets WHERE id = ?');
+        $ownerStmt->execute([$wishletId]);
+        $labels = person_labels(
+            santa_participants($pdo, $wishletId, (int) $ownerStmt->fetchColumn())
+        );
+
         $stmt = $pdo->prepare(santa_assignment_sql() . ' WHERE a.wishlet_id = ?');
         $stmt->execute([$wishletId]);
 
@@ -366,7 +460,7 @@ if (!function_exists('santa_notify')) {
                 continue;
             }
 
-            if (santa_email_assignment($row)) {
+            if (santa_email_assignment($row, $labels)) {
                 $mark->execute([(int) $row['id']]);
                 $sent++;
             } else {
@@ -389,7 +483,11 @@ if (!function_exists('santa_notify_one')) {
             return false;
         }
 
-        if (!santa_email_assignment($row)) {
+        $labels = person_labels(
+            santa_participants($pdo, (int) $row['wishlet_id'], (int) $row['owner_id'])
+        );
+
+        if (!santa_email_assignment($row, $labels)) {
             return false;
         }
         $pdo->prepare('UPDATE santa_assignments SET notified_at = NOW() WHERE id = ?')

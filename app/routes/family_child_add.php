@@ -44,9 +44,20 @@ if (count($existing) >= 8) {
     exit;
 }
 
+// Checked BEFORE the insert, so the new row cannot collide with itself.
+$duplicateName = family_name_conflict($pdo, (int) $circle['id'], $first, $last);
+
 family_create_child($pdo, (int) $circle['id'], $first, $last, $pin);
 
-family_flash('ok', $first . ' can now sign in with the family code and that PIN.');
+if ($duplicateName) {
+    family_flash(
+        'warn',
+        $first . ' added — but there is already a ' . trim($first . ' ' . $last) . ' in this family. '
+        . 'The sign-in list and Secret Santa will show both; rename one if that gets confusing.'
+    );
+} else {
+    family_flash('ok', $first . ' can now sign in with the family code and that PIN.');
+}
 
 header('Location: ' . url('family'));
 exit;

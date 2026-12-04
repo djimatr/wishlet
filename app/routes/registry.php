@@ -25,6 +25,7 @@ return [
     'santa.exclusions'=> ['POST',    '/wishlist/{id}/santa/exclusions', 'app/routes/santa_exclusions.php',  'user'],
     'santa.draw'     => ['POST',     '/wishlist/{id}/santa/draw',       'app/routes/santa_draw.php',        'user'],
     'santa.players'  => ['POST',     '/wishlist/{id}/santa/players',    'app/routes/santa_players.php',     'user'],
+    'santa.preset'   => ['POST',     '/wishlist/{id}/santa/presets',    'app/routes/santa_preset.php',      'user'],
     'santa.mine'     => ['GET',      '/santa',                          'app/routes/santa_mine.php',        'user'],
     'santa.resend'   => ['POST',     '/santa/{id}/resend',              'app/routes/santa_resend.php',      'user'],
     'trash'          => ['GET',      '/trash',                          'app/routes/trash.php',             'user'],
