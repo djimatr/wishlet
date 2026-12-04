@@ -181,6 +181,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     Create one
                                 </a>
                             </p>
+
+                            <p class="mt-3 text-xs text-gray-600 text-center">
+                                Have a family code?
+                                <a href="<?= $base ?>/family/signin" class="border-b border-gray-500 border-dotted font-semibold text-gray-800">
+                                    Sign in as a child
+                                </a>
+                            </p>
                         </div>
                     </div>
                 </div>

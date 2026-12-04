@@ -3,6 +3,8 @@ $participants = $participants ?? [];
 $exclusions   = $exclusions ?? [];
 $status       = $status ?? ['total' => 0, 'notified' => 0, 'drawn_at' => null];
 $wishlet      = $wishlet ?? ['id' => 0, 'name' => 'Wishlet'];
+$familyCandidates = $familyCandidates ?? [];
+$extraPlayerIds   = $extraPlayerIds ?? [];
 
 $flash = $_SESSION['santa_flash'] ?? null;
 unset($_SESSION['santa_flash']);
@@ -56,9 +58,14 @@ $canDraw   = count($participants) >= 2;
                        class="font-semibold underline hover:no-underline">Back to invite people &rarr;</a>
                 </li>
                 <li>
-                    <strong>2. Check the circle.</strong> You are in it automatically. Right now
+                    <strong>2. Check the circle.</strong> You are in it automatically, and so is anyone
+                    who accepted an invite. Right now
                     <strong><?= count($participants) ?> participant<?= count($participants) === 1 ? '' : 's' ?></strong>
                     in this group. You need at least two before drawing.
+                    <?php if ($familyCandidates !== []): ?>
+                        Children in your family circle never accept an invite, so add them under
+                        <strong>Who's playing?</strong> below.
+                    <?php endif; ?>
                 </li>
                 <li>
                     <strong>3. Set the rules and draw.</strong> Tick any pairs below who must not draw each
@@ -84,8 +91,51 @@ $canDraw   = count($participants) >= 2;
         <?php if (!$canDraw): ?>
             <div class="px-4 py-3 rounded-xl border text-sm bg-amber-50 border-amber-200 text-amber-800">
                 You need at least two participants. Invite someone to this group and have them open the invite
-                while signed in — accepted invitees join you automatically.
+                while signed in — accepted invitees join you automatically<?= $familyCandidates !== [] ? ', or tick a family member below' : '' ?>.
             </div>
+        <?php endif; ?>
+
+        <?php if ($familyCandidates !== []): ?>
+            <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100">
+                    <h2 class="text-base font-bold text-slate-900">Who's playing?</h2>
+                    <p class="text-xs text-slate-500 mt-1">
+                        You and everyone who accepted an invite are always in the draw. Tick family members to
+                        bring them in too — children have no email, so their assignment is waiting on their
+                        Santa page the moment they sign in.
+                    </p>
+                </div>
+
+                <form method="POST" action="<?= $esc(url('santa.players', ['id' => $wishlet['id']])) ?>">
+                    <?= csrf_field() ?>
+
+                    <div class="px-5 py-4 flex flex-wrap gap-2">
+                        <?php foreach ($familyCandidates as $candidate): ?>
+                            <?php $inDraw = in_array((int) $candidate['id'], $extraPlayerIds, true); ?>
+                            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer">
+                                <input type="checkbox" name="players[]" value="<?= (int) $candidate['id'] ?>"
+                                       <?= $inDraw ? 'checked' : '' ?>
+                                       class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span><?= $esc(santa_name($candidate)) ?></span>
+                                <span class="text-[11px] uppercase tracking-wide text-slate-400">
+                                    <?= $candidate['account_type'] === 'child' ? 'Child' : 'Parent' ?>
+                                </span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div class="px-5 py-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-xs text-slate-500">
+                            Changing this never alters a draw that already ran — press <strong>Run the draw</strong>
+                            afterwards to include them.
+                        </p>
+                        <button type="submit"
+                                class="px-4 py-2 text-sm font-semibold bg-slate-700 hover:bg-slate-800 text-white rounded-lg transition">
+                            Save players
+                        </button>
+                    </div>
+                </form>
+            </section>
         <?php endif; ?>
 
         <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -111,7 +161,11 @@ $canDraw   = count($participants) >= 2;
                             <div class="px-5 py-4 flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <p class="text-sm font-semibold text-slate-900"><?= $esc(santa_name($p)) ?></p>
-                                    <p class="text-xs text-slate-500 truncate"><?= $esc($p['email']) ?></p>
+                                    <p class="text-xs text-slate-500 truncate">
+                                        <?= !empty($p['email'])
+                                            ? $esc($p['email'])
+                                            : 'Family member — sees it on their Santa page' ?>
+                                    </p>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <?php foreach ($participants as $other): ?>
@@ -174,7 +228,7 @@ $canDraw   = count($participants) >= 2;
                 <h2 class="text-base font-bold text-emerald-900">Step 4: run the draw</h2>
                 <p class="text-sm text-emerald-800 mt-1">
                     Everyone above is in one circle. Nobody draws themselves, and nobody draws someone
-                    you ticked. Each person gets an email with only their own recipient.
+                    you ticked. Each person sees only their own recipient — by email, or on their Santa page.
                 </p>
                 <form method="POST" action="<?= $esc(url('santa.draw', ['id' => $wishlet['id']])) ?>" class="mt-4">
                     <?= csrf_field() ?>

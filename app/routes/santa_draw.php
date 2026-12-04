@@ -27,8 +27,16 @@ try {
 santa_save_draw($pdo, $wishletId, $mapping);
 $result = santa_notify($pdo, $wishletId);
 
-$message = 'Draw complete — ' . $result['sent'] . ' participant'
-    . ($result['sent'] === 1 ? '' : 's') . ' emailed.';
+$message = 'Draw complete — ';
+$parts   = [];
+if ($result['sent'] > 0) {
+    $parts[] = $result['sent'] . ' participant' . ($result['sent'] === 1 ? '' : 's') . ' emailed';
+}
+if (!empty($result['no_email'])) {
+    $parts[] = $result['no_email'] . ' will see it on their Santa page when they sign in';
+}
+$message .= $parts === [] ? 'no one to notify.' : implode(', ', $parts) . '.';
+
 if ($result['failed'] > 0) {
     $message .= ' ' . $result['failed'] . ' email' . ($result['failed'] === 1 ? '' : 's')
         . ' failed; ask them to use "Email me again" on their Santa page.';

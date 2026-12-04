@@ -27,22 +27,102 @@ if (!function_exists('santa_flash')) {
 }
 
 if (!function_exists('santa_participants')) {
-    /** Owner + signed-in invitees who actually accepted. */
+    /**
+     * Owner + signed-in invitees who actually accepted + anyone the organizer
+     * added by hand (family children, who have no address to accept an invite
+     * with). UNION dedupes, so a family member who is also an accepted invitee
+     * counts once.
+     */
     function santa_participants(PDO $pdo, int $wishletId, int $ownerId): array
     {
         $stmt = $pdo->prepare(
-            'SELECT u.id, u.first_name, u.last_name, u.email
+            'SELECT u.id, u.first_name, u.last_name, u.email, u.account_type
              FROM users u
              WHERE u.id = ?
              UNION
-             SELECT DISTINCT u.id, u.first_name, u.last_name, u.email
+             SELECT DISTINCT u.id, u.first_name, u.last_name, u.email, u.account_type
              FROM wishlet_invites i
              JOIN users u ON u.id = i.invited_user_id
              WHERE i.wishlet_id = ? AND i.status = \'accepted\' AND i.invited_user_id IS NOT NULL
+             UNION
+             SELECT u.id, u.first_name, u.last_name, u.email, u.account_type
+             FROM santa_extra_players p
+             JOIN users u ON u.id = p.user_id
+             WHERE p.wishlet_id = ?
              ORDER BY id ASC'
         );
-        $stmt->execute([$ownerId, $wishletId]);
+        $stmt->execute([$ownerId, $wishletId, $wishletId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+
+if (!function_exists('santa_extra_player_ids')) {
+    /** user ids the organizer added by hand for this group. */
+    function santa_extra_player_ids(PDO $pdo, int $wishletId): array
+    {
+        $stmt = $pdo->prepare('SELECT user_id FROM santa_extra_players WHERE wishlet_id = ?');
+        $stmt->execute([$wishletId]);
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+}
+
+if (!function_exists('santa_family_candidates')) {
+    /**
+     * Family members the organizer could add to this draw: their circle, minus
+     * themselves (already in as the owner).
+     *
+     * Depends on app/family.php being loaded — index.php requires it before this
+     * file, and the call only happens inside a request, never at include time.
+     */
+    function santa_family_candidates(PDO $pdo, int $ownerId): array
+    {
+        $circle = family_circle_for($pdo, $ownerId);
+        if ($circle === null) {
+            return [];
+        }
+
+        $candidates = [];
+        foreach (family_members($pdo, (int) $circle['id']) as $member) {
+            if ((int) $member['user_id'] === $ownerId) {
+                continue;
+            }
+            $candidates[] = [
+                'id'           => (int) $member['user_id'],
+                'first_name'   => (string) $member['first_name'],
+                'last_name'    => (string) $member['last_name'],
+                'email'        => $member['email'],
+                'role'         => (string) $member['role'],
+                'account_type' => (string) $member['account_type'],
+            ];
+        }
+
+        return $candidates;
+    }
+}
+
+if (!function_exists('santa_set_extra_players')) {
+    /**
+     * Replace the hand-picked players for a group. $userIds must already have been
+     * filtered to family members by the caller — this function trusts its input.
+     */
+    function santa_set_extra_players(PDO $pdo, int $wishletId, array $userIds): int
+    {
+        $pdo->prepare('DELETE FROM santa_extra_players WHERE wishlet_id = ?')->execute([$wishletId]);
+
+        $insert = $pdo->prepare(
+            'INSERT INTO santa_extra_players (wishlet_id, user_id, created_at) VALUES (?, ?, NOW())'
+        );
+
+        $added = 0;
+        foreach (array_unique(array_map('intval', $userIds)) as $userId) {
+            if ($userId <= 0) {
+                continue;
+            }
+            $insert->execute([$wishletId, $userId]);
+            $added++;
+        }
+
+        return $added;
     }
 }
 
@@ -227,6 +307,13 @@ if (!function_exists('santa_email_assignment')) {
     /** One email. Returns false if the mail layer could not write/send it. */
     function santa_email_assignment(array $row): bool
     {
+        // Child accounts have no address (see app/family.php). They still see the
+        // assignment on /santa; there is simply nothing to send, and calling the
+        // mailer with an empty recipient would write a junk outbox file.
+        if (trim((string) ($row['email'] ?? '')) === '') {
+            return false;
+        }
+
         $receiver = santa_name(['first_name' => $row['receiver_first'], 'last_name' => $row['receiver_last']]);
         $listName = (string) $row['list_name'];
         $body = '<p style="font-family:sans-serif">Your Secret Santa draw for <strong>'
@@ -252,25 +339,42 @@ if (!function_exists('santa_email_assignment')) {
 }
 
 if (!function_exists('santa_notify')) {
-    /** Email every giver. Failed sends keep notified_at NULL so they can be retried. */
+    /**
+     * Email every giver. Failed sends keep notified_at NULL so they can be retried.
+     *
+     * A giver with no address (a family child) is not a failure: there is nothing
+     * to send, and the assignment is already waiting on /santa the moment they
+     * sign in. Those rows are marked delivered and counted separately, so the
+     * organizer's "notified" number stays honest and the flash does not cry wolf
+     * about emails that were never meant to exist.
+     */
     function santa_notify(PDO $pdo, int $wishletId): array
     {
         $stmt = $pdo->prepare(santa_assignment_sql() . ' WHERE a.wishlet_id = ?');
         $stmt->execute([$wishletId]);
 
-        $sent = 0;
-        $failed = 0;
+        $sent    = 0;
+        $failed  = 0;
+        $noEmail = 0;
+
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $mark = $pdo->prepare('UPDATE santa_assignments SET notified_at = NOW() WHERE id = ?');
+
+            if (trim((string) ($row['email'] ?? '')) === '') {
+                $mark->execute([(int) $row['id']]);
+                $noEmail++;
+                continue;
+            }
+
             if (santa_email_assignment($row)) {
-                $pdo->prepare('UPDATE santa_assignments SET notified_at = NOW() WHERE id = ?')
-                    ->execute([(int) $row['id']]);
+                $mark->execute([(int) $row['id']]);
                 $sent++;
             } else {
                 $failed++;
             }
         }
 
-        return ['sent' => $sent, 'failed' => $failed];
+        return ['sent' => $sent, 'failed' => $failed, 'no_email' => $noEmail];
     }
 }
 

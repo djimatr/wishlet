@@ -6,6 +6,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
 $homeUrl = (appBasePath() !== '' ? appBasePath() . '/' : '/');
 $wishlistUrl = $base . '/wishlist';
 $trashUrl = $base . '/trash';
+$familyUrl = $base . '/family';
 $santaUrl = $base . '/santa';
 $logoutUrl = $base . '/logout';
 
@@ -26,8 +27,9 @@ if (isset($pdo) && !empty($_SESSION['user_id'])) {
 
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $isTrashActive = str_ends_with($currentPath, '/trash');
+$isFamilyActive = str_ends_with($currentPath, '/family');
 $isWishlistActive = str_ends_with($currentPath, '/wishlist');
-$isHomeActive = !$isWishlistActive && !$isTrashActive;
+$isHomeActive = !$isWishlistActive && !$isTrashActive && !$isFamilyActive;
 ?>
 <link href="<?= htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8') ?>/output.css" rel="stylesheet">
 <nav class="bg-white shadow-lg sticky top-0 z-40">
@@ -69,6 +71,13 @@ $isHomeActive = !$isWishlistActive && !$isTrashActive;
                   <?= $trashCount ?>
                 </span>
               <?php endif; ?>
+            </a>
+          </li>
+
+          <li>
+            <a href="<?= $familyUrl ?>"
+               class="<?= $isFamilyActive ? 'text-green-700 bg-green-50 font-semibold' : 'hover:text-green-700 hover:bg-gray-50' ?> px-3 py-2 rounded-md text-sm inline-flex items-center gap-2 transition">
+              <span>Family</span>
             </a>
           </li>
 
@@ -148,6 +157,11 @@ $isHomeActive = !$isWishlistActive && !$isTrashActive;
             <?= $trashCount ?>
           </span>
         <?php endif; ?>
+      </a>
+
+      <a href="<?= $familyUrl ?>"
+         class="<?= $isFamilyActive ? 'bg-green-50 text-green-700' : 'text-gray-900 hover:bg-gray-100' ?> block px-3 py-2 rounded-md text-base font-medium">
+        Family
       </a>
 
       <!-- Mobile Account Dropdown -->

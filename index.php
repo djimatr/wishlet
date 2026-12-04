@@ -18,6 +18,8 @@ session_start();
 require_once __DIR__ . '/app/middleware.php';
 require_once __DIR__ . '/app/helpers.php';
 require_once __DIR__ . '/app/mailer.php';
+require_once __DIR__ . '/app/share.php';
+require_once __DIR__ . '/app/family.php';
 require_once __DIR__ . '/app/santa.php';
 
 // 1. Subdirectory installs (e.g. /wishlet/) and request path

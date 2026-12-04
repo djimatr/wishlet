@@ -66,7 +66,7 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                 <p class="text-xs text-slate-400 mt-1">
                                     Drawn <?= $esc(date('M j, Y', strtotime((string) $a['drawn_at']))) ?>
                                     <?php if (!empty($a['notified_at'])): ?>
-                                        · emailed <?= $esc(date('M j', strtotime((string) $a['notified_at']))) ?>
+                                        · notified <?= $esc(date('M j', strtotime((string) $a['notified_at']))) ?>
                                     <?php endif; ?>
                                 </p>
                             </div>
@@ -77,13 +77,15 @@ $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
                                         View wish list
                                     </a>
                                 <?php endif; ?>
-                                <form method="POST" action="<?= $esc(url('santa.resend', ['id' => $a['id']])) ?>">
-                                    <?= csrf_field() ?>
-                                    <button type="submit"
-                                            class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition">
-                                        Email me again
-                                    </button>
-                                </form>
+                                <?php if (!empty($a['email'])): ?>
+                                    <form method="POST" action="<?= $esc(url('santa.resend', ['id' => $a['id']])) ?>">
+                                        <?= csrf_field() ?>
+                                        <button type="submit"
+                                                class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition">
+                                            Email me again
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </li>

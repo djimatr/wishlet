@@ -74,13 +74,56 @@ relax this to "any path starting with /".
 
 Claims bind to real user IDs; anonymous writes are refused.
 - **Secret Santa:** participants are the owner plus invitees with a signed-in
-  accepted invite (`invited_user_id IS NOT NULL`). Exclusions are mutual — the UI
+  accepted invite (`invited_user_id IS NOT NULL`), plus anyone the organizer ticks
+  under "Who's playing?" (`santa_extra_players`). The extra list is ADDITIVE, not
+  a replacement roster: owner and accepted invitees stay implicit so a later
+  acceptance still joins the next draw without re-saving a selection. It exists
+  because a family child can never accept an email invite, and it is filtered
+  server-side against the organizer's own circle — a tampered POST can only add
+  someone they could have ticked anyway. Exclusions are mutual — the UI
   ticks one pair, the handler writes both directions — and the draw is a single
   cycle (`santa_draw()` returns a permutation whose one loop covers everyone).
   Assignments are private: organizer sees counts only; each giver gets an email
   and a `/santa` page showing just their own recipient. Redraw deletes and replaces
   the whole draw, then re-emails everyone. An impossible constraint set flashes an
   error and leaves the previous draw untouched.
+  **No-email givers are not failures:** a child has no address, so `santa_notify()`
+  marks the row delivered, counts it separately, and the flash says "N will see it
+  on their Santa page" instead of reporting a broken email. The resend button is
+  hidden for them.
+- **Family circle (children without email):** a child is a real `users` row with
+  `account_type='child'`, `email NULL`, `password_hash NULL` and a `pin_hash`.
+  Real accounts, not sub-profiles, because every feature keys off `users.id` —
+  wishlets, items, claims, santa assignments. A sub-profile table would have meant
+  a second user-id space and a special case in every query.
+  - **Sign-in is three facts, two POSTs:** the join code says which family, the
+    roster picker says which child, the PIN proves it. Both steps POST so the code
+    never lands in a URL, history, referrer or access log. `requireGuest()` guards
+    the page, so a signed-in user cannot reach it (and a child cannot switch
+    siblings without signing out).
+  - **Join code:** 8 characters over `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` — I/O/0/1
+    removed because a card gets read aloud. Stored without separators, displayed
+    as `XXXX-XXXX`; input is uppercased and stripped before lookup.
+  - **PIN throttling lives on `family_members`, not the session.** Five misses set
+    `pin_locked_until = NOW() + 15 min`; a new browser must not hand a guesser five
+    fresh tries. A parent setting a new PIN clears both the counter and the lock —
+    that is the intended unlock path, since a parent is already trusted with it.
+    A correct PIN presented during a lock is still refused.
+  - **Children are never emailed.** `santa_email_assignment()` returns false on an
+    empty recipient instead of writing a junk outbox file, and no other code path
+    mails a user who has no address.
+  - **Roster ids come from the browser**, so `{id}` is the `family_members` row and
+    every query pins it to `fm.circle_id = <the caller's own circle>`. Another
+    family's member id is a 404, not a permission branch.
+  - **Viewing each other's lists reuses the share token**, not a second read-only
+    view: `wishlet_share_token()` (`app/share.php`) mints the same `/w/{token}` the
+    Share modal uses, so claiming, owner-blocking and the "never reveal who
+    reserved" rule all apply unchanged. Your own lists keep the owner view.
+  - **Every list in the circle is visible to the circle.** That matches the app's
+    model — a wishlist is a list of what you want, so a parent's list is not a
+    secret shopping list. If that assumption ever breaks (a parent keeping gifts
+    for a child on their own list), the fix is a per-list `family_shared` flag with
+    the switch on the group page, not a change to the sign-in model.
 - **Restores:** only soft-deleted rows owned by the caller are restorable; a
   replay against a live row or someone else's row is **404**, not a silent 200.
   An item whose group was also deleted returns to Unassigned rather than into an

@@ -62,22 +62,9 @@ $stmtCount->execute([$userId]);
 $wishlistCount = (int) $stmtCount->fetchColumn();
 $userName      = $_SESSION['first_name'] ?? 'Friend';
 
-// Share link token — create lazily so the link is stable
-$stmtToken = $pdo->prepare(
-    "SELECT token FROM wishlet_invites
-     WHERE wishlet_id = ? AND email IS NULL AND status <> 'revoked'
-     LIMIT 1"
-);
-$stmtToken->execute([$wishletId]);
-$shareToken = $stmtToken->fetchColumn();
-if ($shareToken === false) {
-    $shareToken = bin2hex(random_bytes(16));
-    $insToken = $pdo->prepare(
-        "INSERT INTO wishlet_invites (wishlet_id, token, status) VALUES (?, ?, 'pending')"
-    );
-    $insToken->execute([$wishletId, $shareToken]);
-}
-
-$shareUrl = absoluteUrl(appBasePath() . '/w/' . $shareToken);
+// Share link token — created lazily so the link is stable. The rule lives in
+// app/share.php because the family page mints the same token for the same group.
+$shareToken = wishlet_share_token($pdo, $wishletId);
+$shareUrl   = absoluteUrl(appBasePath() . '/w/' . $shareToken);
 
 require view('wishlet_view.php');

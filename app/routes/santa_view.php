@@ -14,6 +14,11 @@ if ($wishlet === false) {
 $participants = santa_participants($pdo, $wishletId, $userId);
 $exclusions   = santa_exclusions($pdo, $wishletId);
 
+// Family children can never accept an email invite, so the organizer adds them
+// here. Empty when they have no family circle — the section is then not drawn.
+$familyCandidates = santa_family_candidates($pdo, $userId);
+$extraPlayerIds   = santa_extra_player_ids($pdo, $wishletId);
+
 $statusStmt = $pdo->prepare(
     'SELECT COUNT(*) AS total, SUM(notified_at IS NOT NULL) AS notified, MAX(drawn_at) AS drawn_at
      FROM santa_assignments WHERE wishlet_id = ?'

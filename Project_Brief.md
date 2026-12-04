@@ -6,7 +6,7 @@ Secret Santa…), then share a group with guests who can view the list and
 reserve gifts — so nobody buys the same thing twice. Design inspiration:
 Elfster, with a bookmarklet-first workflow.
 
-## Current status (v0.8 — share/claim, Trash & Restore, Secret Santa complete)
+## Current status (v0.9 — share/claim, Trash & Restore, Secret Santa, Family circle)
 
 **Saving items**
 
@@ -47,10 +47,15 @@ Elfster, with a bookmarklet-first workflow.
 
 - Organizer page per group (`/wishlist/{id}/santa`) chooses mutual exclusions and
   runs a constraint-aware draw: one continuous circle, no self-draw, no excluded
-  pair. Participants are the owner plus signed-in invitees who accepted.
+  pair. Participants are the owner, signed-in invitees who accepted, and any
+  family member the organizer ticks under **Who's playing?** — a child has no
+  address to accept an invite with, so that tick is the only way in. Changing the
+  list never alters a draw that already ran; the next draw uses it.
 - Each giver gets only their own assignment, by email and on `/santa`, with a
-  link to the group's wish list and an "Email me again" button. The organizer
-  sees draw status (count and notified count) but never the full mapping.
+  link to the group's wish list and an "Email me again" button. A child has no
+  address, so there is nothing to send — their assignment is already waiting when
+  they sign in, it counts as notified, and the resend button is hidden. The
+  organizer sees draw status (count and notified count) but never the full mapping.
 - Redraw replaces the whole assignment set and re-emails everyone; an impossible
   exclusion set reports the problem and leaves the previous draw intact.
 
@@ -58,6 +63,22 @@ Elfster, with a bookmarklet-first workflow.
 
 - Email registration + verification (`/verify`, token cleared on use),
   Google OAuth scaffolding present. Friendly HTMX error messages everywhere.
+
+**Family circle**
+
+- A parent creates a circle at `/family` and gets an 8-character join code
+  (alphabet excludes I/O/0/1 so it can be read off a card). Children are added by
+  first name plus a 4–6 digit PIN — no email, no password, nothing to verify.
+- A child is a real `users` row (`account_type='child'`, `email` NULL), so lists,
+  items, claims, Trash and sharing all work for them with no special case.
+- Sign-in at `/family/signin` is two POSTs, so the code never enters a URL:
+  family code → tap your name → PIN. Five wrong PINs lock that child for 15
+  minutes; a parent setting a new PIN clears the lock.
+- The family page lists every member's groups. Your own open in the owner view;
+  everyone else's open through that group's share token, which is also where a
+  signed-in family member can reserve a gift (the owner never sees who claimed).
+- Parents can rename a child and reset their PIN inline. Nothing is ever emailed
+  to a child account — `santa_email_assignment()` refuses an empty recipient.
 
 **Email (partially wired)**
 
@@ -82,6 +103,9 @@ per-route handlers. No build step. MIT licensed.
 - `app/routes/registry.php` — ALL routes (name => [method, pattern, handler, auth])
 - `app/routes/*.php` — one handler per route
 - `app/helpers.php` — `routes()`, `url()`, `view()`, affiliate helpers
+- `app/family.php` — family circles: join codes, child accounts, PIN checks
+- `app/share.php` — the one place a group's public share token is minted
+- `app/santa.php` — participant discovery + the draw algorithm
 - `app/affiliate_config.php` — per-store affiliate rules
 - `app/middleware.php` — `requireAuth()` / `requireGuest()`
 - `db.php` — PDO factory (env-based credentials)
@@ -97,9 +121,10 @@ per-route handlers. No build step. MIT licensed.
 2. **Trash & Restore UI** — done: `/trash` page, CSRF-protected restore for items
    and groups, nav count badge. (Next up: Secret Santa draw engine.)
 3. **Secret Santa draw engine** — done: mutual exclusions, no self-draw, single
-   circular assignment, private notifications, and redraw. (Next up: production
-   hardening & deploy.)
-4. Production hardening & deploy: swap in the real affiliate IDs (deliberately
+   circular assignment, private notifications, and redraw.
+4. **Family circle** — done: parent-managed child accounts with a family code and
+   PIN instead of an email, plus a shared view of everyone's lists.
+5. Production hardening & deploy: swap in the real affiliate IDs (deliberately
    deferred until the dev build is signed off), prune dev/test rows, ship the whole
    database as a dump (migrations are dev-time bookkeeping only), then clear the
    Hygiene backlog in DECISIONS.md.
