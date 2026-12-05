@@ -1,7 +1,7 @@
 <?php
 // app/routes/santa_players.php — POST /wishlist/{id}/santa/players
 //
-// Sets the hand-picked players for this group's draw (family children, who have
+// Sets the hand-picked players for this group's draw (family members, who have
 // no email and can never accept an invite). The owner and accepted invitees stay
 // implicit — see santa_participants().
 //

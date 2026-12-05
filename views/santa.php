@@ -85,7 +85,7 @@ foreach ($exclusions as $row) {
                     <strong><?= count($participants) ?> participant<?= count($participants) === 1 ? '' : 's' ?></strong>
                     in this group. You need at least two before drawing.
                     <?php if ($familyCandidates !== []): ?>
-                        Children in your family circle never accept an invite, so add them under
+                        Family members never accept an invite — they have no email — so add them under
                         <strong>Who's playing?</strong> below.
                     <?php endif; ?>
                 </li>
@@ -123,8 +123,8 @@ foreach ($exclusions as $row) {
                     <h2 class="text-base font-bold text-slate-900">Who's playing?</h2>
                     <p class="text-xs text-slate-500 mt-1">
                         You and everyone who accepted an invite are always in the draw. Tick family members to
-                        bring them in too — children have no email, so their assignment is waiting on their
-                        Santa page the moment they sign in.
+                        bring them in too — anyone without an email has no inbox, so their assignment is waiting
+                        on their Santa page the moment they sign in.
                     </p>
                 </div>
 
@@ -140,7 +140,7 @@ foreach ($exclusions as $row) {
                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                                 <span><?= $esc($label($candidate)) ?></span>
                                 <span class="text-[11px] uppercase tracking-wide text-slate-400">
-                                    <?= $candidate['account_type'] === 'child' ? 'Child' : 'Parent' ?>
+                                    <?= $candidate['account_type'] === 'child' ? 'Child' : 'Adult' ?>
                                 </span>
                             </label>
                         <?php endforeach; ?>

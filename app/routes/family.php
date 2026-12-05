@@ -11,9 +11,9 @@ $userName = $_SESSION['first_name'] ?? 'Friend';
 $circle  = family_circle_for($pdo, $userId);
 $isOwner = $circle !== null && (int) $circle['owner_user_id'] === $userId;
 
-$members    = [];
-$lists      = [];
-$childCount = 0;
+$members     = [];
+$lists       = [];
+$pinCount    = 0;
 
 if ($circle !== null) {
     $members = family_members($pdo, (int) $circle['id']);
@@ -32,9 +32,10 @@ if ($circle !== null) {
         }
     }
 
+    // Everyone who signs in with a PIN, regardless of the label they carry.
     foreach ($members as $member) {
-        if ($member['role'] === 'child') {
-            $childCount++;
+        if ($member['role'] !== 'parent') {
+            $pinCount++;
         }
     }
 }

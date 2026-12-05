@@ -4,11 +4,13 @@
 // Two steps, both POST so the family code never lands in a URL, browser history
 // or referrer:
 //
-//   1. code     → find the circle, show its children by first name
-//   2. pin      → verify the PIN for the chosen child, then sign that account in
+//   1. code     → find the circle, show its members by first name
+//   2. pin      → verify the PIN for the chosen member, then sign that account in
 //
-// The code identifies the family, the picker identifies the child, the PIN proves
-// it. No email, no password, nothing to forget except four digits.
+// The code identifies the family, the picker identifies the person, the PIN
+// proves it. No email, no password, nothing to forget except four digits. The
+// picker lists everyone who is not the parent — a child and a grandparent are
+// the same case here.
 
 $step         = 'code';
 $error        = '';
@@ -30,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $step    = 'pin';
 
             if ($members === []) {
-                $error = 'This family has no children set up yet. Ask a grown-up to add you.';
+                $error = 'Nobody in this family can sign in with a PIN yet. Ask whoever created it to add you.';
             }
         }
     } elseif ($action === 'pin') {
@@ -81,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Two children can share a name. The picker is where a wrong tap is expensive —
+// Two people can share a name. The picker is where a wrong tap is expensive —
 // five failed PINs lock the membership, so guessing the wrong "Mia" locks the
 // OTHER Mia out. Labels escalate until they are unique.
 $labels = [];

@@ -1,17 +1,22 @@
 <?php
-// app/family.php — family circles: child accounts that sign in without an email.
+// app/family.php — family circles: accounts that sign in without an email.
 //
-// The model, in one paragraph: a family circle belongs to one parent. Children
-// are REAL `users` rows (account_type='child') with no email and no password, so
-// every existing feature — wishlets, items, claims, sharing — works for them
-// without a single special case. They prove who they are with three things: a
-// family join code (which family), a name from that family's roster (which kid),
-// and a numeric PIN (proof). Nothing is ever emailed to a child, because there is
-// nowhere to send it.
+// The model, in one paragraph: a family circle belongs to one parent. Everyone
+// else in it — a child, a grandparent, an uncle who never reads his inbox — is a
+// REAL `users` row with no email and no password, so every existing feature
+// (wishlets, items, claims, sharing, Secret Santa) works for them without a
+// single special case. They prove who they are with three things: a family join
+// code (which family), a name from that family's roster (which person), and a
+// numeric PIN (proof). Nothing is ever emailed to them, because there is nowhere
+// to send it.
 //
-// Why a code instead of per-child usernames: a seven-year-old can copy eight
-// characters off a card, but "mia.wishlet" plus a password is an adult's login.
-// The code also lets a parent hand one card to the whole household.
+// `role` is parent | adult | child and is a label, not a permission: only the
+// owner (role='parent') manages the roster. It is kept because it is what the UI
+// shows and what a reader expects — the mechanism for all three is identical.
+//
+// Why a code instead of per-person usernames: a seven-year-old can copy eight
+// characters off a card, and a grandparent should not have to learn a new login
+// to see the family's Christmas lists. One card works for the whole household.
 
 if (!function_exists('family_code_alphabet')) {
     /** No I, O, 0 or 1 — the characters people mistype when reading a card. */
@@ -101,11 +106,14 @@ if (!function_exists('family_circle_by_code')) {
 
 if (!function_exists('family_members')) {
     /**
-     * Everyone in the circle, parents first. $childrenOnly is what the sign-in
-     * page uses: a parent proves identity with an email elsewhere, and a parent
-     * account has no PIN to check.
+     * Everyone in the circle, parents first.
+     *
+     * $signInOnly is what the sign-in page uses: everyone who has a PIN. That is
+     * "not the parent" — the owner signs in with their own email and password and
+     * has no PIN to check. It used to filter role='child', which quietly hid
+     * every adult who joined the family the same way.
      */
-    function family_members(PDO $pdo, int $circleId, bool $childrenOnly = false): array
+    function family_members(PDO $pdo, int $circleId, bool $signInOnly = false): array
     {
         $sql = "SELECT fm.id AS member_id, fm.role, fm.pin_failed_count, fm.pin_locked_until,
                        u.id AS user_id, u.first_name, u.last_name, u.account_type, u.email
@@ -113,8 +121,8 @@ if (!function_exists('family_members')) {
                 JOIN users u ON u.id = fm.user_id
                 WHERE fm.circle_id = ? AND fm.removed_at IS NULL";
 
-        if ($childrenOnly) {
-            $sql .= " AND fm.role = 'child'";
+        if ($signInOnly) {
+            $sql .= " AND fm.role <> 'parent'";
         }
 
         $sql .= " ORDER BY (fm.role = 'parent') DESC, fm.id ASC";
@@ -123,6 +131,18 @@ if (!function_exists('family_members')) {
         $stmt->execute([$circleId]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+
+if (!function_exists('family_role_label')) {
+    /** The word shown next to a member. One place, so the badge and the flash agree. */
+    function family_role_label(string $role): string
+    {
+        return match ($role) {
+            'parent' => 'Parent',
+            'child'  => 'Child',
+            default  => 'Adult',
+        };
     }
 }
 
@@ -159,29 +179,42 @@ if (!function_exists('family_lists')) {
     }
 }
 
-if (!function_exists('family_create_child')) {
+if (!function_exists('family_create_member')) {
     /**
-     * Create the account and the membership together. Half a child (a user with
+     * Create the account and the membership together. Half a member (a user with
      * no way to sign in, or a membership pointing at nothing) is worse than a
      * clean failure, so this is one transaction.
+     *
+     * `account_type` follows the role: a child is account_type='child', an adult
+     * member stays 'adult'. That keeps person_labels() and the Secret Santa
+     * "children never draw adults" preset correct without them knowing families
+     * exist.
      */
-    function family_create_child(PDO $pdo, int $circleId, string $first, string $last, string $pin): int
-    {
+    function family_create_member(
+        PDO $pdo,
+        int $circleId,
+        string $first,
+        string $last,
+        string $pin,
+        string $role = 'child'
+    ): int {
+        $role = $role === 'adult' ? 'adult' : 'child';
+
         $pdo->beginTransaction();
         try {
             $pdo->prepare(
-                "INSERT INTO users (first_name, last_name, email, account_type, password_hash, pin_hash, is_verified)
-                 VALUES (?, ?, NULL, 'child', NULL, ?, 1)"
-            )->execute([$first, $last, password_hash($pin, PASSWORD_DEFAULT)]);
+                'INSERT INTO users (first_name, last_name, email, account_type, password_hash, pin_hash, is_verified)
+                 VALUES (?, ?, NULL, ?, NULL, ?, 1)'
+            )->execute([$first, $last, $role, password_hash($pin, PASSWORD_DEFAULT)]);
 
-            $childId = (int) $pdo->lastInsertId();
+            $memberUserId = (int) $pdo->lastInsertId();
 
             $pdo->prepare(
-                "INSERT INTO family_members (circle_id, user_id, role) VALUES (?, ?, 'child')"
-            )->execute([$circleId, $childId]);
+                'INSERT INTO family_members (circle_id, user_id, role) VALUES (?, ?, ?)'
+            )->execute([$circleId, $memberUserId, $role]);
 
             $pdo->commit();
-            return $childId;
+            return $memberUserId;
         } catch (Throwable $e) {
             $pdo->rollBack();
             throw $e;
@@ -208,7 +241,7 @@ if (!function_exists('family_signin')) {
             $minutes = max(1, (int) ceil((strtotime((string) $member['pin_locked_until']) - time()) / 60));
             return [
                 'ok'    => false,
-                'error' => 'Too many tries. Ask a grown-up to set a new PIN, or wait ' . $minutes . ' more minute'
+                'error' => 'Too many tries. Ask whoever set up the family for a new PIN, or wait ' . $minutes . ' more minute'
                     . ($minutes === 1 ? '' : 's') . '.',
             ];
         }
@@ -235,7 +268,7 @@ if (!function_exists('family_signin')) {
 
             return [
                 'ok'    => false,
-                'error' => 'Too many tries. Ask a grown-up to set a new PIN, or wait 15 minutes.',
+                'error' => 'Too many tries. Ask whoever set up the family for a new PIN, or wait 15 minutes.',
             ];
         }
 
@@ -254,9 +287,9 @@ if (!function_exists('family_name_conflict')) {
     /**
      * True when another member of this circle already has the same full name.
      *
-     * Not an error — children are often named after a parent — but the sign-in
+     * Not an error — a son is often named after his father — but the sign-in
      * roster and the Secret Santa draw both identify people by name, so the
-     * parent should hear about it while they can still choose a nickname.
+     * owner should hear about it while they can still choose a nickname.
      * Pass $ignoreMemberId when editing, so a rename does not collide with itself.
      */
     function family_name_conflict(PDO $pdo, int $circleId, string $first, string $last, int $ignoreMemberId = 0): bool

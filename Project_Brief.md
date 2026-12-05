@@ -74,19 +74,28 @@ Elfster, with a bookmarklet-first workflow.
 **Family circle**
 
 - A parent creates a circle at `/family` and gets an 8-character join code
-  (alphabet excludes I/O/0/1 so it can be read off a card). Children are added by
+  (alphabet excludes I/O/0/1 so it can be read off a card). Anyone is added by
   first name plus a 4–6 digit PIN — no email, no password, nothing to verify.
-- A child is a real `users` row (`account_type='child'`, `email` NULL), so lists,
-  items, claims, Trash and sharing all work for them with no special case.
+- The circle is not child-only. A grandparent, an aunt, an uncle who never checks
+  his inbox is the same case as a seven-year-old: a real `users` row with `email`
+  NULL and a PIN, so lists, items, claims, Trash, sharing and Secret Santa all
+  work with no special case. `family_members.role` is parent | adult | child and
+  is a **label**, not a permission — only the owner manages the roster.
+- `account_type` follows the role, which is what keeps two things honest without
+  them knowing families exist: `person_labels()` disambiguates an adult member as
+  "(adult)", and the Secret Santa "children never draw adults" preset counts them
+  as an adult.
 - Sign-in at `/family/signin` is two POSTs, so the code never enters a URL:
-  family code → tap your name → PIN. Five wrong PINs lock that child for 15
-  minutes; a parent setting a new PIN clears the lock.
+  family code → tap your name → PIN. Five wrong PINs lock that membership for 15
+  minutes; the owner setting a new PIN clears the lock.
 - The family page lists every member's groups. Your own open in the owner view;
   everyone else's open through that group's share token, which is also where a
   signed-in family member can reserve a gift (the owner never sees who claimed).
-- Parents can rename a child and reset their PIN inline. Nothing is ever emailed
-  to a child account — `santa_email_assignment()` refuses an empty recipient.
-- Duplicate names are allowed (a child named after a parent) but warned about at
+- The owner can rename a member, relabel them adult/child, and reset their PIN
+  inline. Nothing is ever emailed to a PIN account — `santa_email_assignment()`
+  refuses an empty recipient, and the draw counts them as notified because the
+  assignment is already on `/santa`.
+- Duplicate names are allowed (a son named after his father) but warned about at
   creation; anywhere a name is the only identifier — the sign-in picker, a Secret
   Santa assignment — labels escalate until unique (`person_labels()`).
 
@@ -113,7 +122,7 @@ per-route handlers. No build step. MIT licensed.
 - `app/routes/registry.php` — ALL routes (name => [method, pattern, handler, auth])
 - `app/routes/*.php` — one handler per route
 - `app/helpers.php` — `routes()`, `url()`, `view()`, affiliate helpers
-- `app/family.php` — family circles: join codes, child accounts, PIN checks
+- `app/family.php` — family circles: join codes, PIN accounts, role labels, PIN checks
 - `app/share.php` — the one place a group's public share token is minted
 - `app/santa.php` — participant discovery + the draw algorithm
 - `app/affiliate_config.php` — per-store affiliate rules
@@ -132,8 +141,9 @@ per-route handlers. No build step. MIT licensed.
    and groups, nav count badge. (Next up: Secret Santa draw engine.)
 3. **Secret Santa draw engine** — done: mutual exclusions, no self-draw, single
    circular assignment, private notifications, and redraw.
-4. **Family circle** — done: parent-managed child accounts with a family code and
-   PIN instead of an email, plus a shared view of everyone's lists.
+4. **Family circle** — done: owner-managed PIN accounts with a family code, for
+   children and for adults without a usable email, plus a shared view of
+   everyone's lists.
 5. Production hardening — mostly done: legacy demo catalog removed (`products` and
    `wishlist` dropped in migration 005, along with their feed on the dashboard and
    the saved-items page, plus the dead scaffold files), duplicate `users.email`

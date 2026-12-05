@@ -51,7 +51,7 @@ $pdo->prepare(
     "INSERT INTO family_members (circle_id, user_id, role) VALUES (?, ?, 'parent')"
 )->execute([$circleId, $userId]);
 
-family_flash('ok', 'Family circle created. Add your children below — they sign in with the code, not an email.');
+family_flash('ok', 'Family circle created. Add the people in your family below — they sign in with the code, not an email.');
 
 header('Location: ' . url('family'));
 exit;

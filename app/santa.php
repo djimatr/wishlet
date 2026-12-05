@@ -29,7 +29,7 @@ if (!function_exists('santa_flash')) {
 if (!function_exists('santa_participants')) {
     /**
      * Owner + signed-in invitees who actually accepted + anyone the organizer
-     * added by hand (family children, who have no address to accept an invite
+     * added by hand (family members, who have no address to accept an invite
      * with). UNION dedupes, so a family member who is also an accepted invitee
      * counts once.
      */
@@ -430,7 +430,7 @@ if (!function_exists('santa_notify')) {
     /**
      * Email every giver. Failed sends keep notified_at NULL so they can be retried.
      *
-     * A giver with no address (a family child) is not a failure: there is nothing
+     * A giver with no address (a family member) is not a failure: there is nothing
      * to send, and the assignment is already waiting on /santa the moment they
      * sign in. Those rows are marked delivered and counted separately, so the
      * organizer's "notified" number stays honest and the flash does not cry wolf

@@ -1,7 +1,7 @@
 <?php
 // views/family.php
 // Expects: $circle (null when none), $isOwner, $members, $lists, $flash,
-//          $signInCode, $signInUrl, $userName, $wishlistCount, $childCount, $userId
+//          $signInCode, $signInUrl, $userName, $wishlistCount, $pinCount, $userId
 
 $esc  = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $base = htmlspecialchars(appBasePath(), ENT_QUOTES, 'UTF-8');
@@ -46,9 +46,10 @@ $fullName = static function (array $member): string {
             <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
                 <h1 class="text-2xl font-bold text-slate-900">Create a family circle</h1>
                 <p class="text-sm text-slate-600 mt-2 max-w-xl">
-                    Children get their own Wishlet account without an email address. They sign in
-                    with one family code and a PIN, so a seven-year-old never has to remember a
-                    password — and you never have to hand out your own login.
+                    Anyone in the family gets their own Wishlet account without an email address —
+                    kids, grandparents, the uncle who never checks his inbox. They sign in with one
+                    family code and a PIN, so nobody has to remember a password, and you never have
+                    to hand out your own login.
                 </p>
 
                 <form method="POST" action="<?= $esc(url('family.create')) ?>" class="mt-6 flex flex-col sm:flex-row gap-3 sm:items-end">
@@ -70,7 +71,7 @@ $fullName = static function (array $member): string {
                 <p class="text-xs text-slate-500 mt-5">
                     Already have a code?
                     <a href="<?= $esc(url('family.signin')) ?>" class="font-semibold text-emerald-700 hover:underline">
-                        Sign in as a child
+                        Sign in with a family code
                     </a>
                 </p>
             </section>
@@ -83,7 +84,7 @@ $fullName = static function (array $member): string {
                     <p class="text-sm text-slate-500 mt-1">
                         <?= count($members) ?> member<?= count($members) === 1 ? '' : 's' ?>
                         <?php if ($isOwner): ?>
-                            · <?= $childCount ?> child<?= $childCount === 1 ? '' : 'ren' ?>
+                            · <?= $pinCount ?> with a PIN
                         <?php else: ?>
                             · you are signed in as <?= $esc($userName) ?>
                         <?php endif; ?>
@@ -101,7 +102,8 @@ $fullName = static function (array $member): string {
                         <div>
                             <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-800">Family sign-in code</h2>
                             <p class="text-xs text-emerald-700 mt-1">
-                                Kids open this link, type the code, tap their name, then their PIN.
+                                Anyone in the family opens this link, types the code, taps their name,
+                                then their PIN.
                             </p>
                         </div>
                         <a href="<?= $esc($signInUrl) ?>" target="_blank" rel="noopener"
@@ -124,7 +126,7 @@ $fullName = static function (array $member): string {
                     </div>
 
                     <p class="text-xs text-emerald-700/80 mt-3">
-                        Treat the code like a house key: it only reveals first names, and every child still
+                        Treat the code like a house key: it only reveals first names, and everyone still
                         needs their own PIN.
                     </p>
                 </section>
@@ -156,11 +158,16 @@ $fullName = static function (array $member): string {
                                             <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-900 text-white">You</span>
                                         <?php endif; ?>
 
-                                        <?php if ($member['role'] === 'parent'): ?>
-                                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-600">Parent</span>
-                                        <?php else: ?>
-                                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800">Child</span>
-                                        <?php endif; ?>
+                                        <?php
+                                        $role       = (string) $member['role'];
+                                        $roleLabel  = family_role_label($role);
+                                        $roleStyles = $role === 'parent'
+                                            ? 'bg-slate-100 text-slate-600'
+                                            : ($role === 'child'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : 'bg-indigo-100 text-indigo-800');
+                                        ?>
+                                        <span class="px-2 py-0.5 text-[11px] font-bold rounded-full <?= $roleStyles ?>"><?= $esc($roleLabel) ?></span>
 
                                         <?php if ($locked): ?>
                                             <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">PIN locked</span>
@@ -188,15 +195,15 @@ $fullName = static function (array $member): string {
                                 </div>
                             </div>
 
-                            <?php if ($isOwner && $member['role'] === 'child'): ?>
+                            <?php if ($isOwner && $member['role'] !== 'parent'): ?>
                                 <details class="mt-3 border-t border-slate-100 pt-3">
                                     <summary class="text-xs font-semibold text-slate-600 cursor-pointer hover:text-emerald-700">
-                                        Rename or reset PIN
+                                        Rename, relabel or reset PIN
                                     </summary>
 
                                     <form method="POST"
-                                          action="<?= $esc(url('family.child.edit', ['id' => $member['member_id']])) ?>"
-                                          class="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                                          action="<?= $esc(url('family.member.edit', ['id' => $member['member_id']])) ?>"
+                                          class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 items-end">
                                         <?= csrf_field() ?>
                                         <div>
                                             <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">First name</label>
@@ -209,6 +216,14 @@ $fullName = static function (array $member): string {
                                             <input name="last_name" type="text" maxlength="40"
                                                    value="<?= $esc($member['last_name']) ?>"
                                                    class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Listed as</label>
+                                            <select name="role"
+                                                    class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                                <option value="child" <?= $member['role'] === 'child' ? 'selected' : '' ?>>Child</option>
+                                                <option value="adult" <?= $member['role'] === 'adult' ? 'selected' : '' ?>>Adult</option>
+                                            </select>
                                         </div>
                                         <div>
                                             <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">New PIN</label>
@@ -230,33 +245,43 @@ $fullName = static function (array $member): string {
 
             <?php if ($isOwner): ?>
                 <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                    <h2 class="text-lg font-bold text-slate-900">Add a child</h2>
+                    <h2 class="text-lg font-bold text-slate-900">Add someone to the family</h2>
                     <p class="text-sm text-slate-600 mt-1">
-                        No email needed. Pick a PIN together — 4 to 6 digits they can remember.
+                        No email needed — a child, a grandparent, an aunt. Pick a PIN together: 4 to 6
+                        digits they can remember. "Listed as" only changes the label and how the Secret
+                        Santa kids/adults rule treats them.
                     </p>
 
-                    <form method="POST" action="<?= $esc(url('family.child.add')) ?>"
-                          class="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                    <form method="POST" action="<?= $esc(url('family.member.add')) ?>"
+                          class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                         <?= csrf_field() ?>
                         <div>
-                            <label for="child-first" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">First name</label>
-                            <input id="child-first" name="first_name" type="text" required maxlength="40"
+                            <label for="member-first" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">First name</label>
+                            <input id="member-first" name="first_name" type="text" required maxlength="40"
                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         </div>
                         <div>
-                            <label for="child-last" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Last name</label>
-                            <input id="child-last" name="last_name" type="text" maxlength="40" placeholder="Optional"
+                            <label for="member-last" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Last name</label>
+                            <input id="member-last" name="last_name" type="text" maxlength="40" placeholder="Optional"
                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         </div>
                         <div>
-                            <label for="child-pin" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">PIN</label>
-                            <input id="child-pin" name="pin" type="text" inputmode="numeric" required
+                            <label for="member-role" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Listed as</label>
+                            <select id="member-role" name="role"
+                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="child">Child</option>
+                                <option value="adult">Adult</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="member-pin" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">PIN</label>
+                            <input id="member-pin" name="pin" type="text" inputmode="numeric" required
                                    maxlength="6" pattern="[0-9]{4,6}" placeholder="4-6 digits"
                                    class="w-full px-4 py-2.5 rounded-lg border border-slate-200 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500">
                         </div>
                         <button type="submit"
                                 class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-lg text-sm shadow-sm transition">
-                            Add child
+                            Add member
                         </button>
                     </form>
                 </section>
