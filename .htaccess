@@ -1,8 +1,18 @@
 # .htaccess
-Options -MultiViews
+Options -MultiViews -Indexes
 RewriteEngine On
 
-# Redirect everything to index.php unless it's a real file or folder
+# Never serve these by URL. They are include-only: private app code, SQL,
+# vendor packages, and storage/mail_outbox — the log mail driver writes every
+# rendered email there as an HTML file, so without this rule a verification
+# link or a Secret Santa assignment is downloadable by anyone who guesses the
+# path, and a directory listing hands them the whole set.
+RewriteRule ^(?:app|bin|migrations|storage|vendor)/ - [F,L]
+
+# Entry points that must only ever be included by index.php.
+RewriteRule ^(?:db\.php|composer\.(?:json|lock))$ - [F,L]
+
+# Everything else goes to the front controller unless it's a real file.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ index.php [QSA,L]

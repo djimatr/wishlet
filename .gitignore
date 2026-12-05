@@ -6,3 +6,5 @@ storage/mail_outbox/
 # DB dumps carry password hashes — never commit one
 *.dump.sql
 *.sql.gz
+# Output of bin/export.php
+storage/export/

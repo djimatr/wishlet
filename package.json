@@ -1,7 +1,7 @@
 {
   "name": "wishlet",
   "version": "1.0.0",
-  "description": "<a href=\"https://https://demo.themesberg.com/landwind/\" rel=\"Tailwind CSS Landing Page\">![Tailwind CSS Landing Page Demo - Flowbite](https://themesberg.s3.us-east-2.amazonaws.com/public/github/landwind/thumbnail.png)</a>",
+  "description": "Wishlet — personal gift registry. Tailwind build config only; the app itself is plain PHP.",
   "main": "tailwind.config.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

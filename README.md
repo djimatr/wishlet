@@ -1,51 +1,60 @@
-## [Landwind - Tailwind CSS Landing Page](https://https://demo.themesberg.com/landwind/)
+# Wishlet
 
-<a href="https://https://demo.themesberg.com/landwind/" rel="Tailwind CSS Landing Page">![Tailwind CSS Landing Page Demo - Flowbite](https://themesberg.s3.us-east-2.amazonaws.com/public/github/landwind/thumbnail.png)</a>
+A personal gift registry. Save anything from any store with a bookmarklet, group
+items into events (birthday, Christmas, wedding), then share the group so guests
+can reserve gifts without doubling up. Families can add children as real accounts
+that sign in with a family code and a PIN instead of an email address.
 
-Landwind is a free and open-source landing page built for SaaS and product websites based on the Tailwind CSS utility-first framework and the Flowbite Component Library featuring a hero section, customer logos, feature sections, testimonials, pricing cards, FAQ section, pre-footer CTA button and a footer.
+Design inspiration: Elfster, with a bookmarklet-first workflow.
 
-Built with ❤️ by [Themesberg](https://themesberg.com) based on Tailwind CSS and Flowbite.
+## Stack
 
-## Live preview
+- PHP 8, no framework — a route registry, PDO, and plain views
+- MySQL 8 / MariaDB 10.4+
+- HTMX for inline actions, Tailwind (prebuilt into `output.css`)
+- PHPMailer for email, `vlucas/phpdotenv` for config
 
-Check out a live demo by clicking here:
+## Local setup
 
-🔗 [Landwind live preview](https://https://demo.themesberg.com/landwind/) (🌗 switch on dark mode using your computer preferences)
-
-## Getting started
-
-Make sure that you have [Node.js](https://nodejs.org/en/), [Tailwind CSS](https://tailwindcss.com/docs/installation) and [Flowbite](https://flowbite.com/docs/getting-started/quickstart/) installed.
-
-1. Run `npm install` inside your terminal
-
-2. Watch for files and compile Tailwind CSS + Flowbite:
-
-```
-npx tailwindcss -i ./input.css -o ./output.css --watch
+```bash
+composer install                 # vendor/ is not committed
+cp .env.example .env             # then fill in DB_PASS etc.
+php bin/migrate.php              # applies migrations/ in order
 ```
 
-3. To deploy you will only need the `index.html` file and the `output.css` styles.
+Serve the project root with Apache and mod_rewrite. The dev setup assumes the
+site answers at `http://wishlet.test` (hosts file → 127.0.0.1); any other host
+works, the URLs are relative.
 
-Alternatively you can also just directly copy this code into your own projects, whether you use Laravel, React, Vue.js or other frameworks.
+## Scripts
 
-## Figma design file
+| Command | What it does |
+|---|---|
+| `php bin/migrate.php` | apply pending migrations (`--status`, `--baseline`) |
+| `php bin/export.php` | production dump, self-checking (`--verify`, `--check=file.sql`, `--schema-only`) |
+| `php bin/prune.php` | remove dev rows before a launch dump (dry-run unless `--apply`) |
 
-We have also built a free Figma design file that you can duplicate from the community website:
+## Layout
 
-👉 [Landwind Figma file](https://www.figma.com/community/file/1125744163617429490)
+```
+index.php                 front controller; every request enters here
+app/routes/registry.php   the URL map — name, method, pattern, handler, auth
+app/routes/               one file per endpoint
+app/*.php                 helpers: auth, mail, share tokens, family, santa
+views/                    templates
+migrations/               numbered .sql, applied by bin/migrate.php
+storage/mail_outbox/      rendered email in dev (never served — see .htaccess)
+```
 
-## Built with Tailwind CSS and Flowbite
+## Deploying
 
-This landing page was built using the following technologies:
+`Project_Brief.md` describes the product, `docs/DECISIONS.md` records why things
+are the way they are and carries the pre-launch checklist. Two things bite first:
 
-- 🔗 [Tailwind CSS](https://tailwindcss.com/)
-- 🔗 [Flowbite Library](https://flowbite.com/docs/getting-started/introduction/)
-- 🔗 [Flowbite Blocks](https://flowbite.com/blocks/)
+- set `MAIL_DRIVER=smtp` plus `MAIL_HOST` / `MAIL_USER` / `MAIL_PASS` / `MAIL_FROM`,
+  or every invitation is silently written to `storage/mail_outbox/` instead of sent
+- ship the database with `php bin/export.php --verify`, not a hand-ticked
+  phpMyAdmin export — see the note in `docs/DECISIONS.md`
 
-## About us
-
-We build free and premium themes with technologies such as Bootstrap, React, Tailwind, Vue, Laravel and more over at [Themesberg](https://themesberg.com).
-
-## License
-
-This project is open source under the MIT license.
+There is no automated test suite yet; verification is done over HTTP against a
+running instance.

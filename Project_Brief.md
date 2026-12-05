@@ -6,7 +6,7 @@ Secret Santa…), then share a group with guests who can view the list and
 reserve gifts — so nobody buys the same thing twice. Design inspiration:
 Elfster, with a bookmarklet-first workflow.
 
-## Current status (v0.9 — share/claim, Trash & Restore, Secret Santa, Family circle)
+## Current status (v0.10 — share/claim, Trash & Restore, Secret Santa, Family circle, hardened for launch)
 
 **Saving items**
 
@@ -134,10 +134,16 @@ per-route handlers. No build step. MIT licensed.
    circular assignment, private notifications, and redraw.
 4. **Family circle** — done: parent-managed child accounts with a family code and
    PIN instead of an email, plus a shared view of everyone's lists.
-5. Production hardening & deploy: swap in the real affiliate IDs (deliberately
-   deferred until the dev build is signed off), prune dev/test rows, ship the whole
-   database as a dump (migrations are dev-time bookkeeping only), then clear the
-   Hygiene backlog in DECISIONS.md.
+5. Production hardening — mostly done: legacy demo catalog removed (`products` and
+   `wishlist` dropped in migration 005, along with their feed on the dashboard and
+   the saved-items page, plus the dead scaffold files), duplicate `users.email`
+   index dropped, `.htaccess` now refuses `app/`, `bin/`, `migrations/`,
+   `storage/`, `vendor/` and `composer.*` by URL, and dev rows are gone
+   (`php bin/prune.php --apply`). **Still open:** rotate the placeholder
+   `yourtag-20` affiliate tag, flip the repo private, then ship the database with
+   `php bin/export.php --verify` — it dumps every table with foreign keys disabled
+   and proves the file imports into a scratch DB before you upload it (migrations
+   are dev-time bookkeeping only).
 
 ## Environments
 

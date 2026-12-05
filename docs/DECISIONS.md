@@ -51,6 +51,20 @@ the repo, and easy to forget when setting up a second machine.
 **This is dev-time bookkeeping, not a deploy mechanism.** Launch ships the whole
 database as a dump, which carries `schema_migrations` with every file already
 recorded — so production never replays history and `--baseline` should not be needed.
+
+**Dumps come from `php bin/export.php`, never from phpMyAdmin's table list.** The
+phpMyAdmin export dialog writes only the tables you tick and puts foreign keys at
+the end of the file, so a partial selection fails on import with
+`Alter table 'wishlist_items' ... Referenced table 'wishlet'.'wishlets' not found
+in the data dictionary`. That is not an ordering problem and re-importing cannot
+fix it — `wishlets` is simply absent from the file. `bin/export.php` dumps every
+table with `--single-transaction` (the app user has no `LOCK TABLES` privilege,
+which is what made `mysqldump` fail outright) and `FOREIGN_KEY_CHECKS=0`, then
+re-reads the finished file and **refuses to write it** if any live table or FK
+target is missing. `--verify` imports the result into a scratch database, compares
+every table's row count and the FK count, and drops it; `--check <file>` audits a
+dump somebody else produced without changing anything. Output goes to
+`storage/export/`, which is gitignored because dumps carry password hashes.
 DDL needs rights the app user deliberately lacks — the runner reads
 MIGRATE_DB_USER / MIGRATE_DB_PASS from .env (root on XAMPP).
 - `--status` lists applied vs pending; `--baseline` marks existing files applied
@@ -235,15 +249,27 @@ keyed on `mail_driver() === 'log'` and names the outbox, never the token.
 driver-keyed hint that names the outbox, not the token)
 - [x] Remove any temporary `display_errors` line from `index.php`
 - [x] VERIFY: UNIQUE index on `users.email` — present (duplicated: `email` +
-`uq_users_email`; drop the auto-named one next schema touch)
+`uq_users_email`; drop the auto-named one next schema touch) → **done in 005**,
+`email` dropped, `uq_users_email` kept
 - [x] VERIFY: `users.is_tiny_verified` ghost column — already dropped
 - [ ] Rotate `yourtag-20` to the real affiliate tag; fill in eBay campaign ID
 (currently a placeholder that gets appended to real eBay URLs) — deliberately
 deferred until the dev build is signed off, not forgotten
 - [x] `storage/` in .gitignore
-- [ ] Legacy scaffold files to review/remove: `capture.php`, `catalog.php`,
-`product.php`, `landwind.html`; the legacy `wishlist`/`products` tables
-- [ ] Repo → private before production launch
-- [ ] Before the launch DB dump: delete dev/test rows (the `TEST`/`TEST2` wishlets,
-`contact*@foxlenscreative.com` accounts, sample items) — otherwise prod ships with
-throwaway accounts whose passwords were typed into a dev box
+- [x] Legacy scaffold files removed: `capture.php`, `catalog.php`, `product.php`,
+`landwind.html`, `app/routes/test_nav.php`, `views/test-nav.php` and the
+`test-nav` route. The catalog feed they served is gone from the dashboard and the
+saved-items page too; `products`/`wishlist` were dropped in migration 005
+- [x] Serve-side hardening: `.htaccess` now refuses `app/`, `bin/`, `migrations/`,
+`storage/`, `vendor/`, `db.php` and `composer.*` by URL, and turns off directory
+indexes. Before this, `/storage/mail_outbox/` returned 200 **and listed its
+contents** — every verification link and Secret Santa assignment in plain HTML.
+Anything that writes to `storage/` must stay unservable, or the log mail driver
+becomes a public archive of everyone's email
+- [ ] Repo → private before production launch (yours to do — no code change)
+- [x] Dev rows pruned with `php bin/prune.php --apply` (dry-run by default):
+`TEST`/`TEST2` wishlets and the `contact*@foxlenscreative.com` accounts, plus
+their items and invites. Reservations held by a deleted account are **released**,
+not deleted — the item belongs to someone else. Live `verification_token`s were
+cleared on surviving accounts. The script refuses to run if a target account owns
+a list or item that is not itself a target, so it cannot cascade into real work

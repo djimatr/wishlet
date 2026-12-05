@@ -47,15 +47,6 @@ $stmtEventTypes = $pdo->prepare(
 $stmtEventTypes->execute();
 $eventTypes = $stmtEventTypes->fetchAll(PDO::FETCH_ASSOC);
 
-// Catalog products
-$stmtProducts = $pdo->prepare("
-    SELECT p.id, p.name, p.description, p.price,
-           (SELECT 1 FROM wishlist w WHERE w.product_id = p.id AND w.user_id = ?) AS is_in_wishlist
-    FROM products p
-");
-$stmtProducts->execute([$userId]);
-$products = $stmtProducts->fetchAll();
-
 // Target URL for the bookmarklet
 $baseUrl   = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . "://$_SERVER[HTTP_HOST]";
 $targetUrl = $baseUrl . $scriptDir . '/index';

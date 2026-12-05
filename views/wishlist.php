@@ -25,7 +25,7 @@
         <div class="flex items-center justify-between border-b border-slate-200 pb-5">
             <div>
                 <h1 class="text-2xl font-black text-slate-900 tracking-tight">Saved Wishlist</h1>
-                <p class="text-sm text-slate-500 mt-1">Everything you've saved from the catalog and the web in one place.</p>
+                <p class="text-sm text-slate-500 mt-1">Everything you've saved from the web in one place.</p>
             </div>
             <div>
                 <a href="/" class="bg-white hover:bg-slate-100 text-slate-700 font-semibold px-4 py-2 rounded-xl border border-slate-200 shadow-sm text-sm transition">
@@ -34,46 +34,8 @@
             </div>
         </div>
 
-        <!-- Section 1: Saved Catalog Products -->
+        <!-- Saved web links / wishlet items -->
         <section class="space-y-4">
-            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <span>🛍️</span> Catalog Products 
-                <span class="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold"><?= count($catalogItems) ?></span>
-            </h2>
-
-            <?php if (empty($catalogItems)): ?>
-                <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 shadow-sm">
-                    <p class="text-slate-400 text-sm italic">No catalog products wishlisted yet. Browse the dashboard to add some!</p>
-                </div>
-            <?php else: ?>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <?php foreach ($catalogItems as $product): ?>
-                        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
-                            <div>
-                                <h3 class="font-bold text-slate-900 text-base mb-1"><?= htmlspecialchars($product['name']) ?></h3>
-                                <p class="text-slate-500 text-sm mb-4 line-clamp-2"><?= htmlspecialchars($product['description'] ?? '') ?></p>
-                            </div>
-                            <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-2">
-                                <span class="text-lg font-black text-slate-900">$<?= number_format($product['price'], 2) ?></span>
-                                
-                                <!-- HTMX Wishlist Toggle Button (using your existing wishlist.php endpoint) -->
-                                <div id="wishlist-btn-<?= $product['id'] ?>">
-                                    <button hx-delete="/wishlist?product_id=<?= $product['id'] ?>"
-                                            hx-target="closest .bg-white"
-                                            hx-swap="outerHTML swap:200ms"
-                                            class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-2 rounded-lg transition border border-rose-200 flex items-center gap-1">
-                                        ❤️ Remove
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </section>
-
-        <!-- Section 2: Custom Web Links / Wishlet Items -->
-        <section class="space-y-4 pt-4">
             <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <span>📌</span> Custom Wishlist Links
                 <span class="text-xs bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full font-semibold"><?= count($customItems) ?></span>

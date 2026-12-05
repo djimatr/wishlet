@@ -14,13 +14,4 @@ $stmtCustom = $pdo->prepare('SELECT * FROM wishlist_items WHERE user_id = ? AND 
 $stmtCustom->execute([$userId]);
 $customItems = $stmtCustom->fetchAll();
 
-// 3. Catalog products currently in this user's wishlist
-$stmtCatalog = $pdo->prepare("
-    SELECT p.* FROM products p
-    JOIN wishlist w ON w.product_id = p.id
-    WHERE w.user_id = ?
-");
-$stmtCatalog->execute([$userId]);
-$catalogItems = $stmtCatalog->fetchAll();
-
 require view('wishlist.php');
