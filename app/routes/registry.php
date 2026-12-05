@@ -19,7 +19,7 @@ return [
     'item.update'    => ['POST',     '/wishlist-items/{id}/update',     'app/routes/item_update.php',       'user'],
     'item.assign'    => ['POST',     '/wishlist-items/{id}/assign',     'app/routes/item_assign.php',       'user'],
     'item.add'       => ['POST',     '/add-item',                       'app/routes/add-item.php',          'user'],
-    'quick-save'     => ['GET',      '/quick-save',                     'app/routes/quick_save.php',        'user'],
+    'quick-save'     => ['GET|POST', '/quick-save',                     'app/routes/quick_save.php',        'user'],
     'unassigned'     => ['GET',      '/unassigned',                     'app/routes/unassigned.php',        'user'],
     'santa.view'     => ['GET',      '/wishlist/{id}/santa',            'app/routes/santa_view.php',        'user'],
     'santa.exclusions'=> ['POST',    '/wishlist/{id}/santa/exclusions', 'app/routes/santa_exclusions.php',  'user'],

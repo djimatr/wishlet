@@ -21,6 +21,13 @@ A bare `{token}` would silently 404 every request.
 half-built URLs were a real bug twice; the guard turns them into exact diagnoses.
 - Auth is data: the registry's `auth` column ('user'/'guest'/null) drives the
 dispatcher. Handlers must NOT re-call `requireAuth()`.
+- **Method lists must match what the handler actually accepts.** `quick_save.php`
+has always handled both GET (pre-fill from the bookmarklet) and POST (the form
+posts back to the same URL), but the registry declared only `GET`. The dashboard
+worked, so it escaped notice; using the bookmarklet produced a bare **405** on
+Save. Registry is now `GET|POST`. When adding a route, check the handler for a
+`REQUEST_METHOD` branch before writing the method column — the dispatcher trusts
+the registry, not the handler.
 ## Handlers
 - In scope: `$pdo`, `$routeParams` (named captures), `$scriptDir`, `$method`, session.
 - Full-page responses: `require view('...');` then end (plain `return`).
