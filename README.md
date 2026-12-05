@@ -56,5 +56,12 @@ are the way they are and carries the pre-launch checklist. Two things bite first
 - ship the database with `php bin/export.php --verify`, not a hand-ticked
   phpMyAdmin export — see the note in `docs/DECISIONS.md`
 
+`.env` is dotenv syntax, not PHP: no trailing semicolons, no spaces around `=`,
+no `export`. A malformed file returns a 500 and the server log names the line;
+check it without the browser with `php -r 'require "db.php";'`.
+
+Also confirm `display_errors=Off` on the server — with it on, any warning prints
+a stack trace with absolute paths to the visitor.
+
 There is no automated test suite yet; verification is done over HTTP against a
 running instance.

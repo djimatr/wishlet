@@ -196,6 +196,14 @@ over HTTP needs the `execCommand` fallback in the share-modal copy button.
 - **Return-to:** destructive/action endpoints accept an explicit `return_to`
 (validated + ownership-checked) rather than trusting the Referer header.
 ## Environment
+- **`.env` is dotenv syntax, not PHP.** No trailing semicolons, no spaces around
+`=`, no `export`. The first production deploy died on `DB_HOST="192.168.1.116";`
+— one semicolon, copied from PHP habit. `safeLoad()` only tolerates a *missing*
+file, so a malformed one threw `InvalidFileException` from `db.php` line 4 and
+printed a stack trace with absolute paths. `db.php` now catches it, logs the
+offending **line number** (never the value — it may be a password), and returns a
+plain 500. `env_lint()` in `db.php` finds every bad line at once; run
+`php -r 'require "db.php";'` on the server to see them without the browser.
 - **Dev:** XAMPP, `http://wishlet.test` — can NOT send email (unconfigured
 sendmail stub; Mercury is local-only). Don't fight it.
 - **Prod:** Linux host, PHPMailer over the HOST'S SMTP relay (not Gmail —
