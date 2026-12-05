@@ -21,6 +21,10 @@ A bare `{token}` would silently 404 every request.
 half-built URLs were a real bug twice; the guard turns them into exact diagnoses.
 - Auth is data: the registry's `auth` column ('user'/'guest'/null) drives the
 dispatcher. Handlers must NOT re-call `requireAuth()`.
+- **Internal links go through `url()`**, never a guessed filename. The dashboard
+route is `/`; a hard-coded `/index` on the Unassigned page 404'd on the "Back to
+Dashboard" link. Dead `$baseUrl`/`$targetUrl` variables in `dashboard.php` that
+still built `/index` were removed too.
 - **Method lists must match what the handler actually accepts.** `quick_save.php`
 has always handled both GET (pre-fill from the bookmarklet) and POST (the form
 posts back to the same URL), but the registry declared only `GET`. The dashboard

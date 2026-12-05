@@ -22,7 +22,7 @@ $userWishlets = $userWishlets ?? [];
                 </p>
             </div>
             <div class="flex items-center gap-3">
-                <a href="<?= htmlspecialchars($base . '/index', ENT_QUOTES, 'UTF-8') ?>"
+                <a href="<?= htmlspecialchars(url('dashboard'), ENT_QUOTES, 'UTF-8') ?>"
                    class="text-sm font-medium text-slate-600 hover:text-slate-900 px-3 py-2 rounded-lg border border-slate-200 bg-white">
                     Back to Dashboard
                 </a>

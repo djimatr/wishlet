@@ -47,10 +47,6 @@ $stmtEventTypes = $pdo->prepare(
 $stmtEventTypes->execute();
 $eventTypes = $stmtEventTypes->fetchAll(PDO::FETCH_ASSOC);
 
-// Target URL for the bookmarklet
-$baseUrl   = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . "://$_SERVER[HTTP_HOST]";
-$targetUrl = $baseUrl . $scriptDir . '/index';
-
 // Gifts this user has reserved on other people's lists (Elfster-style "your picks")
 $stmtReservations = $pdo->prepare(
     'SELECT wi.id, wi.item_name, wi.price, wi.image_url, wi.claimed_at,
